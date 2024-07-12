@@ -1,4 +1,4 @@
-use std::fs;
+use std::{fs, io};
 use std::process::Command;
 use std::net::{TcpListener, TcpStream};
 use std::io::{Read, Write};
@@ -44,7 +44,9 @@ fn handle_request(mut stream: TcpStream) {
         if metadata.is_file() {
             serve_static(&file_path, stream);
         } else {
-            serve_404(stream);
+            // serve_404(stream);
+            // A revoir si l'user clique sur un fichier
+            list_files(&file_path, stream).unwrap();
         }
     } else {
 
@@ -120,4 +122,37 @@ fn execute_cgi(cgi_path: &str, mut stream: TcpStream) {
 fn serve_404(mut stream: TcpStream) {
     let response = "HTTP/1.1 404 Not Found\r\n\r\n404 Not Found";
     stream.write(response.as_bytes()).unwrap();
+}
+
+fn list_files(dir_path: &str, mut stream: TcpStream) -> io::Result<()> {
+    let mut entries = fs::read_dir(dir_path)?
+        .map(|res| res.map(|e| e.path()))
+        .collect::<Result<Vec<_>, io::Error>>()?;
+    entries.sort();
+    
+    let mut content = String::new();
+    content.push_str("<html><body><h1>Index of ");
+    content.push_str(dir_path);
+    content.push_str("</h1><ul>");
+
+    for entry in entries {
+        if let Some(name) = entry.file_name() {
+            content.push_str("<li><a href=\"");
+            content.push_str(name.to_str().unwrap());
+            content.push_str("\">");
+            content.push_str(name.to_str().unwrap());
+            content.push_str("</a></li>");
+        }
+    }
+    content.push_str("</ul></body></html>");
+
+    let response = format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\n\r\n",
+        content.len()
+    );
+
+    stream.write(response.as_bytes())?;
+    stream.write(content.as_bytes())?;
+
+    Ok(())
 }
