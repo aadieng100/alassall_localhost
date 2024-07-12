@@ -1,0 +1,123 @@
+use std::fs;
+use std::process::Command;
+use std::net::{TcpListener, TcpStream};
+use std::io::{Read, Write};
+
+fn main() {
+    let listener = TcpListener::bind("127.0.0.1:8080").unwrap();
+    println!("Serveur en marche sur http://127.0.0.1:8080/");
+
+    for stream in listener.incoming() {
+        match stream {
+            Ok(stream) => handle_request(stream),
+            Err(e) => eprintln!("Erreur lors de la connexion : {}", e),
+        }
+    }
+}
+
+fn handle_request(mut stream: TcpStream) {
+
+    //  Start Traitement des requêtes
+
+    // Lecture de la requête : Nous lisons la requête envoyée par le client dans un tampon.
+    // Analyse de la requête : Nous convertissons le tampon en une chaîne et obtenons la ligne de requête (par exemple, GET /).
+    // Détermination du chemin : En fonction du chemin demandé, nous construisons le chemin complet du fichier à servir. Si le chemin se termine par /, nous ajoutons index.html.
+    
+    let mut buffer = [0; 1024];
+    stream.read(&mut buffer).unwrap();
+    let request = String::from_utf8_lossy(&buffer);
+    let request_line = request.lines().next().unwrap();
+
+    let path = request_line.split_whitespace().nth(1).unwrap();
+    let file_path = if path.ends_with('/') {
+        format!(".{}index.html", path)
+    } else {
+        format!(".{}", path)
+    };
+
+    // ------------------------------------------------------------------------------------------------------------------
+
+    // Start Gestion des fichiers statiques
+
+    // Nous vérifions si le fichier existe et est un fichier. Si oui, nous appelons serve_static pour le servir.
+    if let Ok(metadata) = fs::metadata(&file_path) {
+        if metadata.is_file() {
+            serve_static(&file_path, stream);
+        } else {
+            serve_404(stream);
+        }
+    } else {
+
+        //  Exécution des scripts CGI
+        // Si le chemin CGI existe et est un fichier, nous appelons execute_cgi.
+
+        let cgi_path = format!("./cgi-bin{}", path);
+        if let Ok(metadata) = fs::metadata(&cgi_path) {
+            if metadata.is_file() {
+                execute_cgi(&cgi_path, stream);
+            } else {
+                serve_404(stream);
+            }
+        } else {
+            serve_404(stream);
+        }
+    }
+
+}
+
+// Fonction pour servir des fichiers statiques
+// Lecture du fichier : Le contenu du fichier est lu depuis le système de fichiers.
+// Détermination du type MIME : Nous utilisons mime pour déterminer le type de contenu (comme text/html).
+// Envoi de la réponse : Nous construisons la réponse HTTP et l'envoyons au client.
+
+fn serve_static(file_path: &str, mut stream: TcpStream) {
+    let content = fs::read(file_path).unwrap();
+    let extension = file_path.split('.').last().unwrap_or("");
+    let content_type = match extension {
+        "html" => "text/html",
+        "css" => "text/css",
+        "js" => "application/javascript",
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "txt" => "text/plain",
+        _ => "application/octet-stream", // type par défaut
+    };
+    let response = format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: {}\r\nContent-Length: {}\r\n\r\n",
+        content_type,
+        content.len()
+    );
+
+    stream.write(response.as_bytes()).unwrap();
+    stream.write(&content).unwrap();
+}
+
+
+    //  Fonction pour exécuter le CGI
+    // Exécution du script : Nous exécutons le script CGI et récupérons sa sortie.
+    // Envoi de la réponse : La réponse HTTP est construite avec le contenu du script CGI.
+
+fn execute_cgi(cgi_path: &str, mut stream: TcpStream) {
+    let output = Command::new("python")
+        .arg(cgi_path)
+        .output()
+        .expect("Échec de l'exécution du CGI");
+
+        if output.status.success() {
+            eprintln!("Erreur dans l'exécution de CGI : {}", String::from_utf8_lossy(&output.stderr));
+        }
+    let response = format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\n\r\n",
+        output.stdout.len()
+    );
+
+    stream.write(response.as_bytes()).unwrap();
+    stream.write(&output.stdout).unwrap();
+}
+
+// Gestion des erreurs 404
+fn serve_404(mut stream: TcpStream) {
+    let response = "HTTP/1.1 404 Not Found\r\n\r\n404 Not Found";
+    stream.write(response.as_bytes()).unwrap();
+}
