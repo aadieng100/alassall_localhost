@@ -3,7 +3,7 @@ use std::fs;
 
 #[derive(Debug, Deserialize, Serialize)]
 pub struct ServerConfig {
-    pub server: Server,
+    pub servers: Vec<Server>,
     pub routes: Vec<Route>,
 }
 
