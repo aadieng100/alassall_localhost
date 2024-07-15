@@ -5,6 +5,7 @@ des fonctions pour parser les requêtes HTTP entrantes.
 
 use std::collections::HashMap;
 
+#[derive(Debug)]
 pub struct HttpRequest {
     pub method: String,
     pub path: String,

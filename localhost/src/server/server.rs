@@ -1,30 +1,33 @@
+/*Ce fichier gère la logique principale du serveur, 
+y compris la création d'écouteurs et la gestion des événements.*/
 extern crate libc;
 extern crate httparse;
 
-use libc::{epoll_create1, epoll_ctl, epoll_wait, epoll_event, EPOLLIN, EPOLLET, EPOLL_CTL_ADD, EPOLL_CTL_DEL};
-use std::os::unix::io::{RawFd, AsRawFd};
-use std::net::{TcpListener, TcpStream};
-use std::collections::HashMap;
 use std::io::{Read, Write};
-use std::time::Duration;
-use std::thread;
-use std::fs::File;
+use std::os::unix::io::RawFd;
 use std::sync::{Arc, Mutex};
+use std::collections::HashMap;
+use std::thread;
+use std::time::{Duration, Instant};
+use std::net::TcpStream;
+use libc::{epoll_create1, epoll_ctl, epoll_wait, epoll_event, EPOLLIN, EPOLLET, EPOLL_CTL_ADD};
+use crate::server::listener::Listener;
+use crate::http::{HttpRequest, HttpResponse, StatusCode};
 
 const MAX_EVENTS: usize = 1024;
-const TIMEOUT: i32 = 5000;
+const TIMEOUT: i32 = 5000; // Timeout de 5 secondes
 
 pub struct Server {
-    pub listeners: Vec<TcpListener>,
+    pub listeners: Vec<Listener>,
     pub epoll_fd: RawFd,
-    pub clients: Arc<Mutex<HashMap<RawFd, TcpStream>>>,
+    pub clients: Arc<Mutex<HashMap<RawFd, (TcpStream, Instant)>>>, // Stocke les clients et leur temps de connexion
 }
 
 impl Server {
     pub fn new(addresses: Vec<&str>) -> Server {
         let epoll_fd = unsafe { epoll_create1(0) };
-        let listeners: Vec<TcpListener> = addresses.iter().map(|&addr| {
-            TcpListener::bind(addr).expect("Could not bind address")
+        let listeners: Vec<Listener> = addresses.iter().map(|&addr| {
+            Listener::new(addr, epoll_fd)
         }).collect();
 
         Server {
@@ -36,15 +39,7 @@ impl Server {
 
     pub fn start(&mut self) {
         for listener in &self.listeners {
-            listener.set_nonblocking(true).expect("Cannot set non-blocking");
-            let fd = listener.as_raw_fd();
-            let mut event = epoll_event {
-                events: EPOLLIN as u32 | EPOLLET as u32,
-                u64: fd as u64,
-            };
-            unsafe {
-                epoll_ctl(self.epoll_fd, EPOLL_CTL_ADD, fd, &mut event);
-            }
+            listener.register();
         }
 
         let epoll_fd = self.epoll_fd;
@@ -53,11 +48,16 @@ impl Server {
         thread::spawn(move || loop {
             let mut events = vec![epoll_event { events: 0, u64: 0 }; MAX_EVENTS];
             let num_events = unsafe { epoll_wait(epoll_fd, events.as_mut_ptr(), MAX_EVENTS as i32, TIMEOUT) };
-            
+
             for i in 0..num_events as usize {
                 let fd = events[i].u64 as RawFd;
                 if let Ok(mut clients) = clients.lock() {
-                    if let Some(client) = clients.get_mut(&fd) {
+                    if let Some((client, timestamp)) = clients.get_mut(&fd) {
+                        if timestamp.elapsed() > Duration::from_secs(5) {
+                            // Fermer les connexions qui prennent trop de temps
+                            clients.remove(&fd);
+                            continue;
+                        }
                         handle_client(client);
                     }
                 }
@@ -65,27 +65,7 @@ impl Server {
         });
 
         for listener in &self.listeners {
-            for stream in listener.incoming() {
-                match stream {
-                    Ok(stream) => {
-                        stream.set_nonblocking(true).expect("Cannot set non-blocking");
-                        let fd = stream.as_raw_fd();
-                        let mut event = epoll_event {
-                            events: EPOLLIN as u32 | EPOLLET as u32,
-                            u64: fd as u64,
-                        };
-                        unsafe {
-                            epoll_ctl(self.epoll_fd, EPOLL_CTL_ADD, fd, &mut event);
-                        }
-                        self.clients.lock().unwrap().insert(fd, stream);
-                    }
-                    Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                        // Wait for more connections
-                        continue;
-                    }
-                    Err(e) => panic!("encountered IO error: {}", e),
-                }
-            }
+            listener.accept_connections(self.clients.clone());
         }
     }
 }
@@ -93,17 +73,28 @@ impl Server {
 fn handle_client(stream: &mut TcpStream) {
     let mut buffer = [0; 1024];
     match stream.read(&mut buffer) {
-        Ok(0) => return, // connection was closed
+        Ok(0) => return, // la connexion a été fermée
         Ok(_) => {
-            // Process request
-            let response = "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n";
-            stream.write(response.as_bytes()).unwrap();
+            // Traiter la requête
+            let request_str = String::from_utf8_lossy(&buffer);
+            if let Ok(request) = HttpRequest::parse(&request_str) {
+                println!("Parsed HTTP request: {:#?}", request);
+                let mut response = HttpResponse::new("HTTP/1.1", StatusCode::Ok);
+                response.set_body("Hello, Zone01 Talents!");
+                let response_str = response.to_string();
+                stream.write(response_str.as_bytes()).unwrap();
+            } else {
+                let mut response = HttpResponse::new("HTTP/1.1", StatusCode::BadRequest);
+                response.set_body("Bad Request");
+                let response_str = response.to_string();
+                stream.write(response_str.as_bytes()).unwrap();
+            }
         }
         Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-            // Try again later 
+            // Réessayer plus tard
         }
         Err(_) => {
-            // An error occurred
+            // Une erreur s'est produite
         }
     }
 }
