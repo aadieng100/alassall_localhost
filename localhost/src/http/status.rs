@@ -6,7 +6,7 @@ pour les convertir en chaînes de caractères et obtenir leur code numérique.
 
 #[derive(Debug, Clone, Copy)]
 pub enum StatusCode {
-    Ok = 200,   
+    Ok = 200,
     BadRequest = 400,
     NotFound = 404,
     InternalServerError = 500,
