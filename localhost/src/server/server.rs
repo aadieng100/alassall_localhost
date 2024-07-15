@@ -20,6 +20,8 @@ pub struct Server {
     pub clients: Arc<Mutex<HashMap<RawFd, TcpStream>>>,
 }
 
+
+
 impl Server {
     pub fn new(addresses: Vec<&str>) -> Server {
         let epoll_fd = unsafe { epoll_create1(0) };
