@@ -100,7 +100,7 @@ fn handle_client(stream: &mut TcpStream) {
             stream.write(response.as_bytes()).unwrap();
         }
         Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-            // Try again later
+            // Try again later 
         }
         Err(_) => {
             // An error occurred
