@@ -3,8 +3,8 @@ Ce fichier définit la structure `HttpResponse` et implémente
 des fonctions pour construire les réponses HTTP.
 */
 
-use std::collections::HashMap;
 use super::status::StatusCode;
+use std::collections::HashMap;
 
 pub struct HttpResponse {
     pub version: String,
@@ -32,10 +32,7 @@ impl HttpResponse {
     }
 
     pub fn to_string(&self) -> String {
-        let mut response = format!(
-            "{} {}\r\n",
-            self.version, self.status
-        );
+        let mut response = format!("{} {}\r\n", self.version, self.status);
         for (key, value) in &self.headers {
             response.push_str(&format!("{}: {}\r\n", key, value));
         }

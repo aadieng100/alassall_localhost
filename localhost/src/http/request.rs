@@ -18,20 +18,28 @@ impl HttpRequest {
     pub fn parse(request: &str) -> Result<HttpRequest, &'static str> {
         let mut lines = request.lines();
         let request_line = lines.next().ok_or("Request line missing")?;
-        
+
         let mut parts = request_line.split_whitespace();
         let method = parts.next().ok_or("Method missing")?.to_string();
         let path = parts.next().ok_or("Path missing")?.to_string();
         let version = parts.next().ok_or("Version missing")?.to_string();
-        
+
         let mut headers = HashMap::new();
         for line in lines.by_ref() {
             if line.is_empty() {
                 break;
             }
             let mut header_parts = line.splitn(2, ':');
-            let key = header_parts.next().ok_or("Header key missing")?.trim().to_string();
-            let value = header_parts.next().ok_or("Header value missing")?.trim().to_string();
+            let key = header_parts
+                .next()
+                .ok_or("Header key missing")?
+                .trim()
+                .to_string();
+            let value = header_parts
+                .next()
+                .ok_or("Header value missing")?
+                .trim()
+                .to_string();
             headers.insert(key, value);
         }
 
