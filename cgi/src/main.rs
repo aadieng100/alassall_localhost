@@ -34,7 +34,25 @@ fn handle_request(mut stream: TcpStream) {
     } else if path.ends_with('/') {
         list_files(&format!(".{}", path), stream).unwrap();
     } else {
-        serve_404(stream);
+        let file_path = &format!(".{}", path);
+        
+        if let Ok(metadata) = fs::metadata(file_path) {
+            if metadata.is_file() {
+                // Si c'est un fichier, exécuter le CGI si nécessaire
+                if file_path.starts_with("./cgi-bin/") {
+                    execute_cgi(file_path, stream);
+                } else {
+                    serve_static(file_path, stream);
+                }
+            } else {
+                // Si ce n'est pas un fichier (peut-être un répertoire), traiter en conséquence
+                serve_404(stream);
+            }
+        } else {
+            // Si le chemin n'existe pas, répondre avec une erreur 404
+            serve_404(stream);
+        }
+        // serve_404(stream);
     };
 
     // println!("{}", file_path);
