@@ -21,14 +21,11 @@ use std::thread;
 fn main() {
     let running = Arc::new(AtomicBool::new(true));
 
-    let addresses1 = vec!["127.0.0.1:8080"];
-    let addresses2 = vec!["127.0.0.2:8081"];
+    let addresses1 = vec!["127.0.0.1:8080", "127.0.0.8:8088", "127.0.0.1:7077", "127.0.0.2:8081"];
 
     let mut server1 = Server::new(addresses1);
-    let mut server2 = Server::new(addresses2);
 
     let running1 = Arc::clone(&running);
-    let running2 = Arc::clone(&running);
 
     let handle1 = thread::spawn(move || {
         println!(
@@ -38,13 +35,7 @@ fn main() {
         server1.start(running1);
     });
 
-    let handle2 = thread::spawn(move || {
-        println!(
-            "Serveur 2 démarré sur {:?}",
-            server2.listeners[0].listener.local_addr().unwrap()
-        );
-        server2.start(running2);
-    });
+
 
     println!("Appuyez sur Entrée pour arrêter les serveurs");
     let mut input = String::new();
@@ -53,7 +44,6 @@ fn main() {
     running.store(false, Ordering::SeqCst);
 
     handle1.join().expect("Le thread du serveur 1 a paniqué");
-    handle2.join().expect("Le thread du serveur 2 a paniqué");
 
     println!("Les serveurs ont été arrêtés");
 }
