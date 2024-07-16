@@ -29,7 +29,7 @@ servers:
 
 routes:
   - path: "/test"
-    methods: ["GET", "POST"]
+    methods: ["GET", "POST", "DELETE"]
     root_directory: "/home/secke/Desktop"
     default_file: "index.html"
     directory_listing: true
