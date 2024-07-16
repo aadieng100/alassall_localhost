@@ -1,8 +1,8 @@
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::path::Path;
 use std::process::Command;
 use std::{fs, io};
-use std::path::Path;
 
 fn main() {
     let listener = TcpListener::bind("127.0.0.1:8080").unwrap();
@@ -35,7 +35,7 @@ fn handle_request(mut stream: TcpStream) {
         list_files(&format!(".{}", path), stream).unwrap();
     } else {
         let file_path = &format!(".{}", path);
-        
+
         if let Ok(metadata) = fs::metadata(file_path) {
             if metadata.is_file() {
                 // Si c'est un fichier, exécuter le CGI si nécessaire
@@ -54,37 +54,6 @@ fn handle_request(mut stream: TcpStream) {
         }
         // serve_404(stream);
     };
-
-    // println!("{}", file_path);
-    // // ------------------------------------------------------------------------------------------------------------------
-
-    // // Start Gestion des fichiers statiques
-
-    // if let Ok(metadata) = fs::metadata(&file_path) {
-    //     if metadata.is_file() {
-    //         serve_static(&file_path, stream);
-    //     } else {
-    //         // serve_404(stream);
-    //         // A revoir si l'user clique sur un fichier
-    //         list_files(&file_path, stream).unwrap();
-    //     }
-    // } else {
-    //     println!("Not existing");
-    //     //  Exécution des scripts CGI
-    //     // Si le chemin CGI existe et est un fichier, nous appelons execute_cgi.
-
-    //     // let cgi_path = format!("./cgi-bin{}", path);
-    //     // if let Ok(metadata) = fs::metadata(&cgi_path) {
-    //     //     if metadata.is_file() {
-    //     //         execute_cgi(&cgi_path, stream);
-    //     //     } else {
-    //     //         serve_404(stream);
-    //     //     }
-    //     // } else {
-    //         serve_404(stream);
-    //     // }
-    // }
-    // Nous vérifions si le fichier existe et est un fichier. Si oui, nous appelons serve_static pour le servir.
 }
 
 // Fonction pour servir des fichiers statiques
@@ -93,26 +62,41 @@ fn handle_request(mut stream: TcpStream) {
 // Envoi de la réponse : Nous construisons la réponse HTTP et l'envoyons au client.
 
 fn serve_static(file_path: &str, mut stream: TcpStream) {
-    let content = fs::read(file_path).unwrap();
-    let extension = file_path.split('.').last().unwrap_or("");
-    let content_type = match extension {
-        "html" => "text/html",
-        "css" => "text/css",
-        "js" => "application/javascript",
-        "png" => "image/png",
-        "jpg" | "jpeg" => "image/jpeg",
-        "gif" => "image/gif",
-        "txt" => "text/plain",
-        _ => "application/octet-stream", // type par défaut
-    };
-    let response = format!(
-        "HTTP/1.1 200 OK\r\nContent-Type: {}\r\nContent-Length: {}\r\n\r\n",
-        content_type,
-        content.len()
-    );
+    if !Path::new(file_path).exists() {
+        serve_404(stream);
+        return;
+    }
+    match fs::read(file_path) {
+        Ok(content) => {
+            let extension = file_path.split('.').last().unwrap_or("");
+            let content_type = match extension {
+                "html" => "text/html",
+                "txt" => "text/plain",
+                "php" => {
+                    execute_php(file_path, stream);
+                    return;
+                }
+                "py" => {
+                    execute_python(file_path, stream);
+                    return;
+                }
+                "css" => "text/css",
+                _ => "application/octet-stream", // type par défaut
+            };
+            let response = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: {}\r\nContent-Length: {}\r\n\r\n",
+                content_type,
+                content.len()
+            );
 
-    stream.write(response.as_bytes()).unwrap();
-    stream.write(&content).unwrap();
+            stream.write(response.as_bytes()).unwrap();
+            stream.write(&content).unwrap();
+        }
+        Err(_) => {
+            // serve_404(stream);
+            println!("Servir 404");
+        }
+    }
 }
 
 //  Fonction pour exécuter le CGI
@@ -143,6 +127,11 @@ fn execute_cgi(cgi_path: &str, mut stream: TcpStream) {
 // Gestion des erreurs 404
 fn serve_404(mut stream: TcpStream) {
     let response = "HTTP/1.1 404 Not Found\r\n\r\n404 Not Found";
+    stream.write(response.as_bytes()).unwrap();
+}
+
+fn serve_500(mut stream: TcpStream) {
+    let response = "HTTP/1.1 500 Internal server error\r\n\r\n500 Internal server error";
     stream.write(response.as_bytes()).unwrap();
 }
 
@@ -183,4 +172,48 @@ fn list_files(dir_path: &str, mut stream: TcpStream) -> io::Result<()> {
     }
 
     Ok(())
+}
+
+fn execute_php(file_path: &str, mut stream: TcpStream) {
+    let output = Command::new("php")
+        .arg(file_path)
+        .output()
+        .expect("Échec de l'exécution du script PHP");
+
+    if output.status.success() {
+        let response = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\n\r\n",
+            output.stdout.len()
+        );
+        stream.write(response.as_bytes()).unwrap();
+        stream.write(&output.stdout).unwrap();
+    } else {
+        eprintln!(
+            "Erreur dans l'exécution de PHP : {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        serve_500(stream); // Serve 500 error if PHP execution fails
+    }
+}
+
+fn execute_python(file_path: &str, mut stream: TcpStream) {
+    let output = Command::new("python3")
+        .arg(file_path)
+        .output()
+        .expect("Échec de l'exécution du script Python");
+
+    if output.status.success() {
+        let response = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\n\r\n",
+            output.stdout.len()
+        );
+        stream.write(response.as_bytes()).unwrap();
+        stream.write(&output.stdout).unwrap();
+    } else {
+        eprintln!(
+            "Erreur dans l'exécution de Python : {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        serve_500(stream); // Serve 500 error if Python execution fails
+    }
 }
