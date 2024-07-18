@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::collections::HashMap;
 
 #[derive(Debug, Deserialize, Serialize)]
 pub struct ServerConfig {
@@ -14,6 +15,7 @@ pub struct Server {
     pub default_server_name: String,
     pub error_pages: std::collections::HashMap<u16, String>,
     pub client_body_size_limit: usize,
+    pub directories: HashMap<u16, String>,
 }
 
 #[derive(Debug, Deserialize, Serialize)]

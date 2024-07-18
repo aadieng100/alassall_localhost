@@ -12,6 +12,9 @@ servers:
       413: "/path/to/413.html"
       500: "/path/to/500.html"
     client_body_size_limit: 10485760 # 10MB
+    directories:
+      8080: "/sites/127.0.0.1_8080"
+      8081: "/sites/127.0.0.1_8081"
 
   - host: "127.0.0.2"
     ports:
@@ -26,11 +29,14 @@ servers:
       413: "/path/to/413.html"
       500: "/path/to/500.html"
     client_body_size_limit: 10485760 # 10MB
+    directories:
+      8088: "/src/sites/127.0.0.2_8088"
+      8089: "/src/sites/127.0.0.2_8089"
 
 routes:
   - path: "/test"
-    methods: ["GET", "POST"]
-    root_directory: "/home/secke/Desktop"
+    methods: ["GET", "POST", "DELETE"]
+    root_directory: "/sites"
     default_file: "index.html"
     directory_listing: true
     redirection: "/new_location"

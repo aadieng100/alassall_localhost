@@ -1,14 +1,11 @@
-/*
-Ce fichier définit l'énumération StatusCode qui représente
-les codes de statut HTTP courants et fournit des méthodes
-pour les convertir en chaînes de caractères et obtenir leur code numérique.
-*/
-
 #[derive(Debug, Clone, Copy)]
 pub enum StatusCode {
-    Ok = 200,
+    Ok = 200,   
     BadRequest = 400,
+    Forbidden = 403,
     NotFound = 404,
+    MethodNotAllowed = 405,
+    PayloadTooLarge = 413,
     InternalServerError = 500,
 }
 
@@ -17,7 +14,10 @@ impl StatusCode {
         match *self {
             StatusCode::Ok => "OK",
             StatusCode::BadRequest => "Bad Request",
+            StatusCode::Forbidden => "Forbidden",
             StatusCode::NotFound => "Not Found",
+            StatusCode::MethodNotAllowed => "Method Not Allowed",
+            StatusCode::PayloadTooLarge => "Payload Too Large",
             StatusCode::InternalServerError => "Internal Server Error",
         }
     }
@@ -30,7 +30,10 @@ impl StatusCode {
         match code {
             200 => Some(StatusCode::Ok),
             400 => Some(StatusCode::BadRequest),
+            403 => Some(StatusCode::Forbidden),
             404 => Some(StatusCode::NotFound),
+            405 => Some(StatusCode::MethodNotAllowed),
+            413 => Some(StatusCode::PayloadTooLarge),
             500 => Some(StatusCode::InternalServerError),
             _ => None,
         }
