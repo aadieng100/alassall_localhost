@@ -7,7 +7,8 @@ mod config;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::collections::HashMap;
-use localhost::{server::Server, config::*};
+use crate::server::Server;
+use crate::config::{ServerConfig, load_config};
 use std::thread;
 
 fn main() {
@@ -37,7 +38,7 @@ fn main() {
             let vec_host_str: Vec<&str> = vec_host.iter().map(|h| h.as_str()).collect();
 
             let running = Arc::new(AtomicBool::new(true));
-            let mut server = Server::new(vec_host_str);
+            let server = Server::new(vec_host_str, config); // Passer la configuration ici
 
             let running1 = Arc::clone(&running);
 
@@ -46,8 +47,7 @@ fn main() {
                     "Serveur 1 démarré sur {:?}",
                     server.listeners[0].listener.local_addr().unwrap()
                 );
-                server.start(running1, root_directories);
-                // server.handle_request();
+                server.start(running1); // Passer uniquement `running1`
             });
 
             println!("Appuyez sur Entrée pour arrêter les serveurs");
