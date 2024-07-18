@@ -2,7 +2,7 @@ use crate::http::{HttpRequest, HttpResponse, StatusCode};
 use std::fs;
 
 pub fn handle_get(request: &HttpRequest, root_directory: &str) -> HttpResponse {
-    let requested_file = format!("{}{}", root_directory, request.path);
+    let requested_file = format!("{}/TEST", root_directory);
     println!("Requested file: {}", requested_file);
     match fs::read(&requested_file) {
         Ok(content) => {

@@ -4,7 +4,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 pub fn handle_post(request: &HttpRequest, root_directory: &str) -> HttpResponse {
-    let requested_file = format!("{}{}", root_directory, request.path);
+    let requested_file = format!("{}/TEST", root_directory);
     println!("Requested file: {}", requested_file);
 
     // Vérifier si le chemin demandé pointe vers un répertoire existant
