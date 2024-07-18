@@ -14,6 +14,7 @@ use std::os::unix::io::{AsRawFd, RawFd};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
+#[derive(Debug)]
 pub struct Listener {
     pub listener: TcpListener,
     pub epoll_fd: RawFd,

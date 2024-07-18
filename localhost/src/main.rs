@@ -16,6 +16,7 @@ mod utils;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread;
+use crate::utils::init_dir;
 
 use localhost::{cgi::*, config::*, server::Server};
 
@@ -23,6 +24,11 @@ fn main() {
     match load_config("server_config.yaml") {
         Ok(config) => {
             // println!("Config loaded successfully: {:#?}", config);
+            if let Err(err) = init_dir(&config) {
+                eprintln!("Erreur lors de l'initialisation des répertoires : {}", err);
+                return;
+            }
+            
             let mut vec_host = Vec::new();
             for server in config.servers {
                 for port in server.ports {
@@ -40,7 +46,7 @@ fn main() {
 
             let handle = thread::spawn(move || {
                 println!(
-                    "Serveur 1 démarré sur {:?}",
+                    "Serveur 1 démarré sur http://{:?}",
                     server.listeners[0].listener.local_addr().unwrap()
                 );
                 server.start(running1);

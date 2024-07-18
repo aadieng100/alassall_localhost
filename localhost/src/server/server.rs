@@ -31,6 +31,7 @@ use std::{fs, thread};
 const MAX_EVENTS: usize = 1024;
 const TIMEOUT: i32 = 1000; // Timeout de 1 seconde
 
+#[derive(Debug)]
 pub struct Server {
     pub listeners: Vec<Listener>,
     pub epoll_fd: RawFd,

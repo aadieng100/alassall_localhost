@@ -7,7 +7,7 @@ pub struct ServerConfig {
     pub routes: Vec<Route>,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct Server {
     pub host: String,
     pub ports: Vec<u16>,
