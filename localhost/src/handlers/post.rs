@@ -4,25 +4,19 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 pub fn handle_post(request: &HttpRequest, root_directory: &str) -> HttpResponse {
-    let requested_file = format!("{}/TEST", root_directory);
-    println!("Requested file: {}", requested_file);
-
-    // Vérifier si le chemin demandé pointe vers un répertoire existant
-    let path = Path::new(&requested_file);
-    if path.is_dir() {
-        // Si c'est un répertoire, ajouter le nom de fichier par défaut (test.html par exemple)
-        let default_filename = "test.html";
-        let mut new_path = PathBuf::from(path);
-        new_path.push(default_filename);
-        new_path.set_extension(""); // Supprimer toute extension existante pour éviter des conflits
-        new_path = new_path.canonicalize().unwrap_or(new_path);
-
-        // Mettre à jour le chemin demandé avec le chemin valide
-        let requested_file = new_path.to_str().unwrap();
-        println!("Updated requested file: {}", requested_file);
+    // Extraire le nom du fichier depuis l'en-tête "file"
+    let filename = request.headers.get("file").unwrap_or(&String::from("")).to_string();
+    
+    if filename.is_empty() {
+        let mut response = HttpResponse::new("HTTP/1.1", StatusCode::BadRequest);
+        response.set_body("File name missing in the request header");
+        return response;
     }
 
-    // Assurer que le répertoire parent existe, sinon le créer
+    let requested_file = format!("{}/{}", root_directory, filename);
+    println!("Requested file: {}", requested_file);
+
+    // Vérifier si le répertoire parent existe, sinon le créer
     if let Some(parent_dir) = Path::new(&requested_file).parent() {
         if !parent_dir.exists() {
             if let Err(_) = fs::create_dir_all(parent_dir) {

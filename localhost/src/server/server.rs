@@ -159,8 +159,12 @@ impl Server {
                                 let response = handle_delete(request, root_directory.as_str());
                                 self.send_response(stream, &response)?;
                             } else {
-                                let mut response = HttpResponse::new("HTTP/1.1", StatusCode::NotFound);
-                                response.set_body("Root directory not found");
+                                // let mut response = HttpResponse::new("HTTP/1.1", StatusCode::NotFound);
+                                // response.set_body("Root directory not found");
+                                // self.send_response(stream, &response)?;
+
+                                let default_root_directory = "sites/127.0.0.1_8080"; // Default root directory
+                                let response = handle_delete(request, default_root_directory);
                                 self.send_response(stream, &response)?;
                             }
                         }
