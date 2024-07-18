@@ -13,23 +13,21 @@ mod http;
 mod server;
 mod utils;
 
-
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread;
 
-use localhost::{ server::Server, config::*};
+use localhost::{cgi::*, config::*, server::Server};
 
 fn main() {
     match load_config("server_config.yaml") {
         Ok(config) => {
-            println!("Config loaded successfully: {:#?}", config);
-            let mut vec_host=Vec::new();
+            // println!("Config loaded successfully: {:#?}", config);
+            let mut vec_host = Vec::new();
             for server in config.servers {
                 for port in server.ports {
                     vec_host.push(format!("{}:{}", server.host, port))
                 }
-
             }
             let vec_host_str = vec_host.iter().map(|h| h.as_str()).collect();
 
@@ -48,8 +46,6 @@ fn main() {
                 server.start(running1);
             });
 
-
-
             println!("Appuyez sur Entrée pour arrêter les serveurs");
             let mut input = String::new();
             std::io::stdin().read_line(&mut input).unwrap();
@@ -60,8 +56,7 @@ fn main() {
 
             println!("Les serveurs ont été arrêtés");
             // END ALOU
-
-        },
+        }
         Err(e) => eprintln!("Failed to load config: {}", e),
     }
 }

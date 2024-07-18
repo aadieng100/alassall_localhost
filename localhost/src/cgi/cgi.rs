@@ -1,0 +1,158 @@
+use std::{
+    fs,
+    io::{self, Write},
+    net::TcpStream,
+    path::Path,
+    process::Command,
+};
+
+use crate::http::{HttpResponse, StatusCode};
+
+pub fn serve_static(file_path: &str, stream: &mut TcpStream) {
+    if !Path::new(file_path).exists() {
+        serve_404(stream);
+        return;
+    }
+    match fs::read(file_path) {
+        Ok(content) => {
+            let extension = file_path.split('.').last().unwrap_or("");
+            let content_type = match extension {
+                "html" => "text/html",
+                "txt" => "text/plain",
+                "php" => {
+                    execute_php(file_path, stream);
+                    return;
+                }
+                "py" => {
+                    execute_python(file_path, stream);
+                    return;
+                }
+                "css" => "text/css",
+                _ => "application/octet-stream", // type par défaut
+            };
+            let response = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: {}\r\nContent-Length: {}\r\n\r\n",
+                content_type,
+                content.len()
+            );
+            stream.write(response.as_bytes()).unwrap();
+            stream.write(&content).unwrap();
+        }
+        Err(_) => {
+            // serve_404(stream);
+            println!("Servir 404");
+        }
+    }
+}
+
+fn execute_php(file_path: &str, stream: &mut TcpStream) {
+    let output = Command::new("php")
+        .arg(file_path)
+        .output()
+        .expect("Échec de l'exécution du script PHP");
+    if output.status.success() {
+        let response = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\n\r\n",
+            output.stdout.len()
+        );
+        stream.write(response.as_bytes()).unwrap();
+        stream.write(&output.stdout).unwrap();
+    } else {
+        eprintln!(
+            "Erreur dans l'exécution de PHP : {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        serve_500(stream); // Serve 500 error if PHP execution fails
+    }
+}
+fn execute_python(file_path: &str, stream: &mut TcpStream) {
+    let output = Command::new("python3")
+        .arg(file_path)
+        .output()
+        .expect("Échec de l'exécution du script Python");
+    if output.status.success() {
+        let response = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\n\r\n",
+            output.stdout.len()
+        );
+        stream.write(response.as_bytes()).unwrap();
+        stream.write(&output.stdout).unwrap();
+    } else {
+        eprintln!(
+            "Erreur dans l'exécution de Python : {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        serve_500(stream); // Serve 500 error if Python execution fails
+    }
+}
+
+pub fn serve_404(stream: &mut TcpStream) {
+    let mut response = HttpResponse::new("HTTP/1.1", StatusCode::NotFound);
+    response.set_body("Not found");
+    let response_str = response.to_string();
+    stream.write_all(response_str.as_bytes()).unwrap();
+}
+
+pub fn serve_400(stream: &mut TcpStream) {
+    let mut response = HttpResponse::new("HTTP/1.1", StatusCode::BadRequest);
+    response.set_body("Bad request");
+    let response_str = response.to_string();
+    stream.write_all(response_str.as_bytes()).unwrap();
+}
+
+pub fn serve_500(stream: &mut TcpStream) {
+    let response = "HTTP/1.1 500 Internal server error\r\n\r\n500 Internal server error";
+    stream.write(response.as_bytes()).unwrap();
+}
+
+pub fn list_files(dir_path: &str, stream: &mut TcpStream) -> io::Result<()> {
+    let path = Path::new(dir_path);
+    if path.exists() && path.is_dir() {
+        let mut entries = fs::read_dir(dir_path)?
+            .map(|res| res.map(|e| e.path()))
+            .collect::<Result<Vec<_>, io::Error>>()?;
+        entries.sort();
+        let mut content = String::new();
+        content.push_str("<html><body><h1>Index of ");
+        content.push_str(dir_path);
+        content.push_str("</h1><ul>");
+        for entry in entries {
+            if let Some(name) = entry.file_name() {
+                content.push_str("<li><a href=\"");
+                content.push_str(name.to_str().unwrap());
+                content.push_str("\">");
+                content.push_str(name.to_str().unwrap());
+                content.push_str("</a></li>");
+            }
+        }
+        content.push_str("</ul></body></html>");
+        let response = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\n\r\n",
+            content.len()
+        );
+        stream.write(response.as_bytes())?;
+        stream.write(content.as_bytes())?;
+    } else {
+        serve_404(stream);
+    }
+    Ok(())
+}
+
+pub fn execute_cgi(cgi_path: &str, stream: &mut TcpStream) {
+    let output = Command::new("python")
+        .arg(cgi_path)
+        .output()
+        .expect("Échec de l'exécution du CGI");
+    if output.status.success() {
+        eprintln!(
+            "Erreur dans l'exécution de CGI : {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+    let response = format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\n\r\n",
+        output.stdout.len()
+    );
+    stream.write(response.as_bytes()).unwrap();
+    stream.write(&output.stdout).unwrap();
+}

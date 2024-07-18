@@ -11,6 +11,7 @@
 extern crate httparse;
 extern crate libc;
 
+use crate::cgi::{execute_cgi, list_files, serve_400, serve_404, serve_500, serve_static};
 use crate::http::{HttpRequest, HttpResponse, StatusCode};
 use crate::server::listener::Listener;
 use libc::{
@@ -24,8 +25,8 @@ use std::os::fd::AsRawFd;
 use std::os::unix::io::RawFd;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::thread;
 use std::time::{Duration, Instant};
+use std::{fs, thread};
 
 const MAX_EVENTS: usize = 1024;
 const TIMEOUT: i32 = 1000; // Timeout de 1 seconde
@@ -35,8 +36,6 @@ pub struct Server {
     pub epoll_fd: RawFd,
     pub clients: Arc<Mutex<HashMap<RawFd, (TcpStream, Instant)>>>,
 }
-
-
 
 impl Server {
     pub fn new(addresses: Vec<&str>) -> Server {
@@ -117,17 +116,34 @@ fn handle_client(stream: &mut TcpStream) -> Result<(), std::io::Error> {
             println!("Read {} bytes from client", size);
             let request_str = String::from_utf8_lossy(&buffer[..size]);
             if let Ok(request) = HttpRequest::parse(&request_str) {
-                println!("Parsed HTTP request: {:?}", request);
-                let mut response = HttpResponse::new("HTTP/1.1", StatusCode::Ok);
-                response.set_body("Hello, Zon01 Talents!");
-                let response_str = response.to_string();
-                stream.write_all(response_str.as_bytes())?;
+                if request.path == "/" {
+                    serve_static(&"./www/index.html", stream);
+                }
+                if request.path.ends_with('/') {
+                    list_files(&format!("./www/{}", request.path), stream).unwrap();
+                } else {
+                    let file_path = &format!("./www/{}", request.path);
+                    if let Ok(metadata) = fs::metadata(file_path) {
+                        if metadata.is_file() {
+                            // Si c'est un fichier, exécuter le CGI si nécessaire
+                            if file_path.starts_with("./cgi-bin/") {
+                                execute_cgi(file_path, stream);
+                            } else {
+                                serve_static(file_path, stream);
+                            }
+                        } else {
+                            // Si ce n'est pas un fichier (peut-être un répertoire), traiter en conséquence
+                            serve_404(stream);
+                        }
+                    } else {
+                        // Si le chemin n'existe pas, répondre avec une erreur 404
+                        serve_404(stream);
+                    }
+                }
             } else {
-                let mut response = HttpResponse::new("HTTP/1.1", StatusCode::BadRequest);
-                response.set_body("Bad Request");
-                let response_str = response.to_string();
-                stream.write_all(response_str.as_bytes())?;
+                serve_400(stream);
             }
+
             println!("Flushing and shutting down stream");
             stream.flush()?;
             stream.shutdown(std::net::Shutdown::Both)?;
