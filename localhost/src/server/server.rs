@@ -129,39 +129,27 @@ impl Server {
         stream: &mut TcpStream,
         request: &HttpRequest
     ) -> Result<(), Box<dyn Error>> {
-        // Récupère le champ "Host" des en-têtes HTTP, avec une valeur par défaut
         let host_port = request.headers.get("Host").unwrap_or(&String::from("127.0.0.1:8080")).to_string();
-        
-        // Extraire l'adresse IP (avant le premier `:`)
         let host = host_port.split(':').next().unwrap_or(&host_port).to_string();
-        println!("Le host extrait : {:?}", host);
-    
-        // Extraire le port (après le premier `:`), ou utiliser une valeur par défaut
         let port = host_port.split(':').nth(1).unwrap_or("8080").parse::<u16>().unwrap_or(8080);
-        println!("Le port extrait : {:?}", port);
     
-        // Cherche le répertoire racine dans la configuration
         let root_directory = self.config.servers.iter()
             .find(|server| server.host == host && server.ports.contains(&port))
             .and_then(|server| server.directories.get(&port))
             .map(|dir| dir.clone());
     
-        println!("Répertoire racine trouvé : {:?}", root_directory);
-    
         if let Some(directory) = root_directory {
-            println!("Utilisation du répertoire racine depuis la configuration : {}", directory);
-    
             match request.method.as_str() {
                 "GET" => {
-                    let response = handle_get(request, directory.as_str());
+                    let response = handle_get(request, directory.as_str(), "errors");
                     self.send_response(stream, &response)?;
                 }
                 "POST" => {
-                    let response = handle_post(request, directory.as_str());
+                    let response = handle_post(request, directory.as_str(), "errors");
                     self.send_response(stream, &response)?;
                 }
                 "DELETE" => {
-                    let response = handle_delete(request, directory.as_str());
+                    let response = handle_delete(request, directory.as_str(), "errors");
                     self.send_response(stream, &response)?;
                 }
                 _ => {
@@ -171,7 +159,6 @@ impl Server {
                 }
             }
         } else {
-            // Gestion du cas où le répertoire racine n'est pas trouvé
             let mut response = HttpResponse::new("HTTP/1.1", StatusCode::NotFound);
             response.set_body("Répertoire racine non trouvé pour l'hôte et le port donnés");
             self.send_response(stream, &response)?;
@@ -179,6 +166,7 @@ impl Server {
     
         Ok(())
     }
+    
     
     
     fn send_response(&self, stream: &mut TcpStream, response: &HttpResponse) -> Result<(), std::io::Error> {

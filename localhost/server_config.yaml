@@ -5,12 +5,12 @@ servers:
       - 8081
     default_server_name: "default"
     error_pages:
-      400: "/path/to/400.html"
-      403: "/path/to/403.html"
-      404: "/path/to/404.html"
-      405: "/path/to/405.html"
-      413: "/path/to/413.html"
-      500: "/path/to/500.html"
+      400: "errors/400.html"
+      403: "errors/403.html"
+      404: "errors/404.html"
+      405: "errors/405.html"
+      413: "errors/413.html"
+      500: "errors/500.html"
     client_body_size_limit: 10485760 # 10MB
     directories:
       8080: "sites/127.0.0.1_8080"
@@ -22,12 +22,12 @@ servers:
       - 8089
     default_server_name: "default"
     error_pages:
-      400: "/path/to/400.html"
-      403: "/path/to/403.html"
-      404: "/path/to/404.html"
-      405: "/path/to/405.html"
-      413: "/path/to/413.html"
-      500: "/path/to/500.html"
+      400: "errors/400.html"
+      403: "errors/403.html"
+      404: "errors/404.html"
+      405: "errors/405.html"
+      413: "errors/413.html"
+      500: "errors/500.html"
     client_body_size_limit: 10485760 # 10MB
     directories:
       8088: "sites/127.0.0.2_8088"

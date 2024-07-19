@@ -3,6 +3,8 @@ mod server;
 mod utils;
 mod handlers;
 mod config;
+pub mod errors;
+
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
