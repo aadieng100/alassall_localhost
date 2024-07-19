@@ -13,10 +13,10 @@ mod http;
 mod server;
 mod utils;
 
+use crate::utils::init_dir;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread;
-use crate::utils::init_dir;
 
 use localhost::{cgi::*, config::*, server::Server};
 
@@ -28,7 +28,7 @@ fn main() {
                 eprintln!("Erreur lors de l'initialisation des répertoires : {}", err);
                 return;
             }
-            
+
             let mut vec_host = Vec::new();
             for server in config.servers {
                 for port in server.ports {

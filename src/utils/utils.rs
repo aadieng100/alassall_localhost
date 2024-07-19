@@ -1,11 +1,10 @@
 use std::fs;
 use std::io;
 
-
 use localhost::config::ServerConfig;
 
 pub fn init_dir(servers: &ServerConfig) -> Result<(), io::Error> {
-    delete_dir_contents()?;
+    // delete_dir_contents()?;
 
     for server in &servers.servers {
         let directory = format!("{}", server.host.replace(".", "_"));

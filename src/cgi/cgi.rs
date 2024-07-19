@@ -1,12 +1,12 @@
 use std::{
     fs,
     io::{self, Write},
-    net::TcpStream,
+    net::{SocketAddr, TcpStream},
     path::Path,
     process::Command,
 };
 
-use crate::http::{HttpResponse, StatusCode};
+use crate::{http::{HttpResponse, StatusCode}, server::get_ip_adress};
 
 pub fn serve_static(file_path: &str, stream: &mut TcpStream) {
     if !Path::new(file_path).exists() {
@@ -106,9 +106,18 @@ pub fn serve_500(stream: &mut TcpStream) {
 }
 
 pub fn list_files(dir_path: &str, stream: &mut TcpStream) -> io::Result<()> {
-    let path = Path::new(dir_path);
+    let ip_addr = match get_ip_adress(stream) {
+        Ok(ip) => ip,
+        Err(err) => {
+            eprintln!("Erreur lors de la récupération de l'adresse : {}", err);
+            return Err(err);
+        }
+    };
+    let new_dir = &format!("./www/{}{}",ip_addr.replace(".", "_"),dir_path);
+    let path = Path::new(new_dir);
+   
     if path.exists() && path.is_dir() {
-        let mut entries = fs::read_dir(dir_path)?
+        let mut entries = fs::read_dir(new_dir)?
             .map(|res| res.map(|e| e.path()))
             .collect::<Result<Vec<_>, io::Error>>()?;
         entries.sort();
@@ -155,4 +164,9 @@ pub fn execute_cgi(cgi_path: &str, stream: &mut TcpStream) {
     );
     stream.write(response.as_bytes()).unwrap();
     stream.write(&output.stdout).unwrap();
+}
+
+fn permission(sever: &str, path: &str) -> bool{
+    
+    true
 }
