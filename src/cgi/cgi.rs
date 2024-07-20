@@ -8,7 +8,7 @@ use std::{
 
 use crate::http::{HttpResponse, StatusCode};
 
-pub fn serve_static(file_path: &str, stream: &mut TcpStream) {
+pub fn serve_static(file_path: &str, stream: &mut TcpStream, session_id: String) {
     if !Path::new(file_path).exists() {
         serve_404(stream);
         return;
@@ -30,10 +30,12 @@ pub fn serve_static(file_path: &str, stream: &mut TcpStream) {
                 "css" => "text/css",
                 _ => "application/octet-stream", // type par défaut
             };
+            // ADD THE COOKIE IN THE HEADER
             let response = format!(
-                "HTTP/1.1 200 OK\r\nContent-Type: {}\r\nContent-Length: {}\r\n\r\n",
+                "HTTP/1.1 200 OK\r\nContent-Type: {}\r\nContent-Length: {}\r\nSet-Cookie: session_id={}; Path=/; HttpOnly; Max-Age=30\r\n\r\n",
                 content_type,
-                content.len()
+                content.len(),
+                session_id
             );
             stream.write(response.as_bytes()).unwrap();
             stream.write(&content).unwrap();
