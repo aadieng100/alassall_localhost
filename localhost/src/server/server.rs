@@ -19,8 +19,8 @@ use libc::{
     EPOLL_CTL_DEL,
 };
 use std::collections::HashMap;
-use std::io::{Read, Write};
-use std::net::TcpStream;
+use std::io::{self, Read, Write};
+use std::net::{SocketAddr, TcpStream};
 use std::os::fd::AsRawFd;
 use std::os::unix::io::RawFd;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -119,11 +119,18 @@ fn handle_client(stream: &mut TcpStream) -> Result<(), std::io::Error> {
             if let Ok(request) = HttpRequest::parse(&request_str) {
                 if request.path == "/" {
                     serve_static(&"./www/index.html", stream);
-                }
-                if request.path.ends_with('/') {
-                    list_files(&format!("./www/{}", request.path), stream).unwrap();
+                } else if request.path.ends_with('/') {
+                    list_files(&format!("{}", request.path), stream).unwrap();
                 } else {
-                    let file_path = &format!("./www/{}", request.path);
+                    let ip_addr = match get_ip_adress(stream) {
+                        Ok(ip) => ip,
+                        Err(err) => {
+                            eprintln!("Erreur lors de la récupération de l'adresse : {}", err);
+                            return Err(err);
+                        }
+                    };
+                    let file_path = &format!("./www/{}{}", ip_addr.replace(".", "_"),request.path);
+                    println!("{}",file_path);
                     if let Ok(metadata) = fs::metadata(file_path) {
                         if metadata.is_file() {
                             // Si c'est un fichier, exécuter le CGI si nécessaire
@@ -160,4 +167,17 @@ fn handle_client(stream: &mut TcpStream) -> Result<(), std::io::Error> {
     }
     println!("Client handled successfully");
     Ok(())
+}
+
+pub fn get_ip_adress(stream: &TcpStream) -> Result<String, io::Error> {
+    // Récupérer l'adresse locale à partir du TcpStream
+    let addr_result = stream.local_addr()?;
+
+    // Extraire l'adresse IP de l'adresse récupérée
+    let ip_addr = match addr_result {
+        SocketAddr::V4(addr) => addr.ip().to_string(),
+        SocketAddr::V6(addr) => addr.ip().to_string(),
+    };
+
+    Ok(ip_addr)
 }
