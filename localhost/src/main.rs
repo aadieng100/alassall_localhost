@@ -3,7 +3,8 @@ mod server;
 mod utils;
 mod handlers;
 mod config;
-pub mod errors;
+mod errors;
+mod interface;
 
 
 use std::sync::atomic::{AtomicBool, Ordering};
