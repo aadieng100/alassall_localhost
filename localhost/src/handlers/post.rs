@@ -100,7 +100,23 @@ pub fn handle_post(request: &HttpRequest, root_directory: &str, error_pages_path
             }
         }
         let mut response = HttpResponse::new("HTTP/1.1", StatusCode::Ok);
-        response.set_body("File uploaded successfully");
+        response.set_body(
+            r#"
+            <html>
+                <head>
+                    <title>Success</title>
+                </head>
+                <body>
+                    <p>File uploaded successfully. Redirecting...</p>
+                    <script type="text/javascript">
+                        setTimeout(function() {
+                            window.location.href = "/";
+                        }, 2000); // Redirection après 2 secondes
+                    </script>
+                </body>
+            </html>
+            "#
+        );
         println!("Sending success response for multipart");
         return response;
     } else {
@@ -154,7 +170,23 @@ pub fn handle_post(request: &HttpRequest, root_directory: &str, error_pages_path
             }
 
             let mut response = HttpResponse::new("HTTP/1.1", StatusCode::Ok);
-            response.set_body("File uploaded successfully");
+            response.set_body(
+                r#"
+                <html>
+                    <head>
+                        <title>Success</title>
+                    </head>
+                    <body>
+                        <p>File uploaded successfully. Redirecting...</p>
+                        <script type="text/javascript">
+                            setTimeout(function() {
+                                window.location.href = "/";
+                            }, 500); // Redirection après 2 secondes
+                        </script>
+                    </body>
+                </html>
+                "#
+            );
             println!("Sending success response for non-multipart");
             return response;
         }

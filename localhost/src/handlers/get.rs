@@ -1,17 +1,17 @@
 use crate::errors::error_pages::get_error_page;
 use crate::http::{HttpRequest, HttpResponse, StatusCode};
-use crate::interface::interface::get_interface_html;
+use crate::interface::get_interface_html;
 use std::fs;
 use std::path::PathBuf;
 
 pub fn handle_get(request: &HttpRequest, root_directory: &str, error_pages_path: &str) -> HttpResponse {
     let mut requested_file = PathBuf::from(root_directory);
-    
+
     if request.path == "/" {
-        // Renvoie l'interface HTML
-        let html = get_interface_html();
+        // Renvoie l'interface HTML avec la liste des fichiers
+        let html = get_interface_html(root_directory);
         let mut response = HttpResponse::new("HTTP/1.1", StatusCode::Ok);
-        response.set_body(html);
+        response.set_body(&html);
         response
     } else {
         requested_file.push(&request.path.trim_start_matches('/'));
