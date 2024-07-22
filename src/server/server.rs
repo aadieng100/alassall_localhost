@@ -35,7 +35,7 @@ use rand::{distributions::Alphanumeric, Rng};
 const MAX_EVENTS: usize = 1024;
 const TIMEOUT: i32 = 1000; // Timeout de 1 seconde
 pub struct Server {
-    pub listeners: Vec<Listener>,
+    pub listeners: Vec<Option<Listener>>,
     pub epoll_fd: RawFd,
     pub clients: Arc<Mutex<HashMap<RawFd, (TcpStream, Instant)>>>,
     pub sessions: Arc<Mutex<HashMap<String, HashMap<String, String>>>>, // Add sessions field
@@ -43,7 +43,7 @@ pub struct Server {
 impl Server {
     pub fn new(addresses: Vec<&str>) -> Server {
         let epoll_fd = unsafe { epoll_create1(0) };
-        let listeners: Vec<Listener> = addresses
+        let listeners: Vec<Option<Listener>> = addresses
             .iter()
             .map(|&addr| Listener::new(addr, epoll_fd))
             .collect();
@@ -55,9 +55,16 @@ impl Server {
         }
     }
     pub fn start(&mut self, running: Arc<AtomicBool>) {
-        for listener in &self.listeners {
-            listener.register();
-        }
+       // Remove None values from listeners
+       self.listeners.retain(|listener| listener.is_some());
+
+       // Register each valid listener
+       for listener in &self.listeners {
+           if let Some(listener) = listener {
+               listener.register();
+           }
+       }
+       println!("THE LISTENERS: {:#?}", self.listeners);
         let mut events = vec![epoll_event { events: 0, u64: 0 }; MAX_EVENTS];
         while running.load(Ordering::SeqCst) {
             let num_events = unsafe {
@@ -70,11 +77,11 @@ impl Server {
             };
             for i in 0..num_events as usize {
                 let fd = events[i].u64 as RawFd;
-                if self.listeners.iter().any(|l| l.listener.as_raw_fd() == fd) {
+                if self.listeners.iter().any(|l| l.as_ref().unwrap().listener.as_raw_fd() == fd) {
                     if let Some(listener) =
-                        self.listeners.iter().find(|l| l.listener.as_raw_fd() == fd)
+                        self.listeners.iter().find(|l| l.as_ref().unwrap().listener.as_raw_fd() == fd)
                     {
-                        if let Err(e) = listener.accept_connection(self.epoll_fd, &self.clients) {
+                        if let Err(e) = listener.as_ref().unwrap().accept_connection(self.epoll_fd, &self.clients) {
                             eprintln!("Erreur lors de l'acceptation de la connexion: {:?}", e);
                         }
                     }
