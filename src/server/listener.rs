@@ -21,12 +21,17 @@ pub struct Listener {
 }
 
 impl Listener {
-    pub fn new(address: &str, epoll_fd: RawFd) -> Listener {
-        let listener = TcpListener::bind(address).expect("Could not bind address");
-        listener
+    pub fn new(address: &str, epoll_fd: RawFd) -> Option<Listener> {
+        match TcpListener::bind(address) {
+           Ok(listener) => {
+            listener
             .set_nonblocking(true)
             .expect("Cannot set non-blocking");
-        Listener { listener, epoll_fd }
+            return  Some(Listener { listener, epoll_fd })
+           },
+           Err(_) => None
+        }
+        
     }
 
     pub fn register(&self) {
