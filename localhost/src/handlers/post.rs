@@ -4,66 +4,99 @@ use std::fs;
 use std::io::Write;
 use std::path::Path;
 
-pub fn handle_post(request: &HttpRequest, root_directory: &str, error_pages_path: &str) -> HttpResponse {
-    println!("Entering handle_post");
-    println!("Headers: {:?}", request.headers);
+fn extract_filename_from_part_body(body: &Vec<u8>) -> Option<String> {
+    let body_str = String::from_utf8_lossy(body);
+    for line in body_str.lines() {
+        if line.starts_with("Content-Disposition:") {
+            if let Some(filename) = line.split(';')
+                .find(|s| s.trim().starts_with("filename=")) {
+                return Some(filename.split('=').nth(1)?.trim_matches('"').to_string());
+            }
+        }
+    }
+    None
+}
 
+fn extract_file_content(body: &Vec<u8>) -> Vec<u8> {
+    let body_str = String::from_utf8_lossy(body);
+    let mut in_content = false;
+    let mut file_content = Vec::new();
+    let boundary_prefix = "-----------------------------";
+    
+    for line in body_str.lines() {
+        if in_content {
+            if line.starts_with(boundary_prefix) {
+                break; // Fin du contenu du fichier
+            }
+            file_content.extend_from_slice(line.as_bytes());
+            file_content.push(b'\n');
+        } else if line.is_empty() {
+            in_content = true;
+        }
+    }
+
+    if !file_content.is_empty() {
+        file_content.pop(); // Supprimer le dernier '\n' ajouté
+    }
+
+    file_content
+}
+
+pub fn handle_post(request: &HttpRequest, root_directory: &str, error_pages_path: &str) -> HttpResponse {
     if let Some(multipart_data) = &request.multipart_data {
         println!("Multipart data detected");
-        // Handle multipart/form-data
         for part in multipart_data {
             println!("Processing multipart part");
             println!("Part headers: {:?}", part.headers);
             
-            if let Some(content_disposition) = part.headers.get("Content-Disposition") {
-                println!("Content-Disposition: {}", content_disposition);
-                
-                if let Some(filename) = extract_filename(content_disposition) {
-                    println!("Extracted filename: {}", filename);
-                    
-                    let requested_file = format!("{}/{}", root_directory, filename);
-                    println!("Requested file: {}", requested_file);
+            let filename = part.headers.get("Content-Disposition")
+                .and_then(|cd| extract_filename(cd))
+                .or_else(|| extract_filename_from_part_body(&part.body));
+            
+            if let Some(filename) = filename {
+                println!("Extracted filename: {}", filename);
+                let requested_file = format!("{}/{}", root_directory, filename);
+                println!("Requested file: {}", requested_file);
 
-                    if let Some(parent_dir) = Path::new(&requested_file).parent() {
-                        if !parent_dir.exists() {
-                            if let Err(_) = fs::create_dir_all(parent_dir) {
-                                let error_page = get_error_page(500, error_pages_path);
-                                let mut response = HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError);
-                                response.set_body(&error_page);
-                                return response;
-                            }
-                        }
-                    }
-
-                    match fs::File::create(&requested_file) {
-                        Ok(mut file) => {
-                            if part.body.len() > 10_485_760 { // 10MB
-                                let error_page = get_error_page(413, error_pages_path);
-                                let mut response = HttpResponse::new("HTTP/1.1", StatusCode::PayloadTooLarge);
-                                response.set_body(&error_page);
-                                return response;
-                            }
-                            if let Err(_) = file.write_all(&part.body) {
-                                let error_page = get_error_page(500, error_pages_path);
-                                let mut response = HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError);
-                                response.set_body(&error_page);
-                                return response;
-                            }
-                            println!("File written successfully");
-                        }
-                        Err(e) => {
-                            eprintln!("Failed to create file: {}", e);
+                if let Some(parent_dir) = Path::new(&requested_file).parent() {
+                    if !parent_dir.exists() {
+                        if let Err(_) = fs::create_dir_all(parent_dir) {
                             let error_page = get_error_page(500, error_pages_path);
                             let mut response = HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError);
                             response.set_body(&error_page);
                             return response;
                         }
                     }
-                } else {
-                    println!("No filename found in Content-Disposition");
+                }
+
+                let file_content = extract_file_content(&part.body);
+
+                match fs::File::create(&requested_file) {
+                    Ok(mut file) => {
+                        if file_content.len() > 10_485_760 { // 10MB
+                            let error_page = get_error_page(413, error_pages_path);
+                            let mut response = HttpResponse::new("HTTP/1.1", StatusCode::PayloadTooLarge);
+                            response.set_body(&error_page);
+                            return response;
+                        }
+                        if let Err(_) = file.write_all(&file_content) {
+                            let error_page = get_error_page(500, error_pages_path);
+                            let mut response = HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError);
+                            response.set_body(&error_page);
+                            return response;
+                        }
+                        println!("File written successfully");
+                    },
+                    Err(e) => {
+                        eprintln!("Failed to create file: {}", e);
+                        let error_page = get_error_page(500, error_pages_path);
+                        let mut response = HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError);
+                        response.set_body(&error_page);
+                        return response;
+                    }
                 }
             } else {
-                println!("No Content-Disposition header found");
+                println!("No filename found in part headers or body");
             }
         }
         let mut response = HttpResponse::new("HTTP/1.1", StatusCode::Ok);
@@ -123,16 +156,21 @@ pub fn handle_post(request: &HttpRequest, root_directory: &str, error_pages_path
             let mut response = HttpResponse::new("HTTP/1.1", StatusCode::Ok);
             response.set_body("File uploaded successfully");
             println!("Sending success response for non-multipart");
-            response
+            return response;
         }
         Err(e) => {
             eprintln!("Failed to create file: {}", e);
             let error_page = get_error_page(500, error_pages_path);
             let mut response = HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError);
             response.set_body(&error_page);
-            response
+            return response;
         }
     }
+    
+    let error_page = get_error_page(400, error_pages_path);
+    let mut response = HttpResponse::new("HTTP/1.1", StatusCode::BadRequest);
+    response.set_body(&error_page);
+    response
 }
 
 fn extract_filename(content_disposition: &str) -> Option<String> {
