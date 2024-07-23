@@ -12,6 +12,25 @@ servers:
       413: "/path/to/413.html"
       500: "/path/to/500.html"
     client_body_size_limit: 10485760 # 10MB
+    routes:
+      - path: "/"
+        methods: ["GET"]
+        root_directory: "127_0_0_1/"
+        default_file: "index.html"
+        directory_listing: true
+        redirection: "/new_location"
+        cgi:
+          extension: ".php"
+          executable: "/usr/bin/php-cgi"
+      - path: "/project/"
+        methods: ["GET", "POST", "DELETE"]
+        root_directory: "127_0_0_1/"
+        default_file: "index.html"
+        directory_listing: true
+        redirection: "/new_location"
+        cgi:
+          extension: ".php"
+          executable: "/usr/bin/php-cgi"
 
   - host: "127.0.0.2"
     ports:
@@ -26,14 +45,13 @@ servers:
       413: "/path/to/413.html"
       500: "/path/to/500.html"
     client_body_size_limit: 10485760 # 10MB
-
-routes:
-  - path: "/test"
-    methods: ["GET", "POST", "DELETE"]
-    root_directory: "/home/secke/Desktop"
-    default_file: "index.html"
-    directory_listing: true
-    redirection: "/new_location"
-    cgi:
-      extension: ".php"
-      executable: "/usr/bin/php-cgi"
+    routes:
+      - path: "/"
+        methods: ["GET"]
+        root_directory: "127_0_0_2/"
+        default_file: "index.html"
+        directory_listing: true
+        redirection: "/new_location"
+        cgi:
+          extension: ".php"
+          executable: "/usr/bin/php-cgi"

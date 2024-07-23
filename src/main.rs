@@ -31,8 +31,8 @@ fn main() {
             }
 
             let mut vec_host = Vec::new();
-            
-            for server in config.servers {
+            let new_config = config.clone();
+            for server in new_config.servers {
                 let mut seen_ports: HashSet<String> = HashSet::new();
                 let mut duplicate_ports: Vec<String> = Vec::new();
                 for port in server.ports.clone() {
@@ -68,7 +68,7 @@ fn main() {
                 //     "Serveur 1 démarré sur http://{:?}",
                 //     server.listeners[0].listener.local_addr().unwrap()
                 // );
-                server.start(running1);
+                server.start(running1, &config);
             });
 
             println!("Appuyez sur Entrée pour arrêter les serveurs");

@@ -107,6 +107,11 @@ pub fn serve_500(stream: &mut TcpStream) {
     stream.write(response.as_bytes()).unwrap();
 }
 
+pub fn serve_405(stream: &mut TcpStream) {
+    let response = "HTTP/1.1 405 METHOD NOT ALLOWED\r\n\r\n405 METHOD NOT ALLOWED";
+    stream.write(response.as_bytes()).unwrap();
+}
+
 pub fn list_files(dir_path: &str, stream: &mut TcpStream) -> io::Result<()> {
     let ip_addr = match get_ip_adress(stream) {
         Ok(ip) => ip,

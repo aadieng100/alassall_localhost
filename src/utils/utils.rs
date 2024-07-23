@@ -34,8 +34,8 @@ fn create_dir(directory: &str) -> io::Result<()> {
     Ok(())
 }
 fn create_sub_dir(root_directory: &str, directory: &str) -> io::Result<()> {
-    println!("DIR TO CREATE: {}{}", root_directory, directory);
-    fs::create_dir_all(format!("./www/{}{}", root_directory, directory))?;
+    println!("DIR TO CREATE: ./www/{}{}", &root_directory[..(root_directory.len()-1)], directory);
+    fs::create_dir_all(format!("./www/{}{}", &root_directory[..(root_directory.len()-1)], directory))?;
     Ok(())
 }
 

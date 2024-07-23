@@ -9,8 +9,9 @@
 // - Amélioration de la gestion des erreurs
 extern crate httparse;
 extern crate libc;
-use crate::cgi::{execute_cgi, list_files, serve_400, serve_404, serve_500, serve_static};
+use crate::cgi::{execute_cgi, list_files, serve_400, serve_404, serve_405, serve_500, serve_static};
 use crate::http::{HttpRequest, HttpResponse, StatusCode};
+use crate::config::{ServerConfig};
 use crate::server::listener::Listener;
 
 
@@ -54,7 +55,7 @@ impl Server {
             sessions: Arc::new(Mutex::new(HashMap::new())),
         }
     }
-    pub fn start(&mut self, running: Arc<AtomicBool>) {
+    pub fn start(&mut self, running: Arc<AtomicBool>, config: &ServerConfig) {
        // Remove None values from listeners
        self.listeners.retain(|listener| listener.is_some());
 
@@ -88,7 +89,7 @@ impl Server {
                 } else {
                     if let Ok(mut clients) = self.clients.lock() {
                         if let Some((client, _)) = clients.get_mut(&fd) {
-                            if handle_client(client, Arc::clone(&self.sessions)).is_err() {
+                            if handle_client(client, Arc::clone(&self.sessions), config).is_err() {
                                 clients.remove(&fd);
                                 unsafe {
                                     epoll_ctl(
@@ -107,7 +108,7 @@ impl Server {
         println!("Serveur arrêté.");
     }
 }
-fn handle_client(stream: &mut TcpStream, sessions: Arc<Mutex<HashMap<String, HashMap<String, String>>>>) -> Result<(), std::io::Error> {
+fn handle_client(stream: &mut TcpStream, sessions: Arc<Mutex<HashMap<String, HashMap<String, String>>>>, config: &ServerConfig) -> Result<(), std::io::Error> {
     println!("Handling client connection");
     let mut buffer = [0; 1024];
     match stream.read(&mut buffer) {
@@ -122,6 +123,24 @@ fn handle_client(stream: &mut TcpStream, sessions: Arc<Mutex<HashMap<String, Has
             println!("Read {} bytes from client", size);
             let request_str = String::from_utf8_lossy(&buffer[..size]);
             if let Ok(request) = HttpRequest::parse(&request_str) {
+                let hosts: Vec<&str> = request.host.as_ref().unwrap().split(":").collect();
+                println!("REQUEST DATA... AND CONFIG: {:?}, {:?}, {:?}, {:?}", request.method, hosts[0], request.path, config);
+                // CHECK THE PATH METHOD
+                let new_servers_config = config.clone();
+                for serv in new_servers_config.servers{
+                    if hosts[0] == serv.host {
+                        for r in serv.routes {
+                            if request.path == r.path {
+                                if r.methods.contains(&request.method){
+                                    println!("OK THE METHOD IS ALLOWED.......")
+                                } else {
+                                    println!("OOPS THE METHOD IS NOT ALLOWED.......");
+                                    serve_405(stream)
+                                }
+                            }
+                        }
+                    }
+                }
                 // SESSIONS
                 let cookies = parse_cookies(&request.headers);
                 let session_id = if let Some(session_id) = cookies.get("session_id") {

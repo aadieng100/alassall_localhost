@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct ServerConfig {
     pub servers: Vec<Server>,
     // pub routes: Vec<Route>,
@@ -39,6 +39,6 @@ pub fn load_config(filename: &str) -> Result<ServerConfig, Box<dyn std::error::E
 
     let content = fs::read_to_string(filename)?;
     let config: ServerConfig = serde_yaml::from_str(&content)?;
-    println!("THE CONFIG CONTENT:  {:#?}", config.servers[0]);
+    // println!("THE CONFIG CONTENT:  {:#?}", config.servers[0]);
     Ok(config)
 }
