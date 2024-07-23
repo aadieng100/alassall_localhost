@@ -50,11 +50,11 @@ fn main() {
                     }
                 }
                 if !duplicate_ports.is_empty() {
-                    println!("BAD SERVER: {:?} AND SEEN PORTS {:?}", server.clone(), duplicate_ports);
+                    // println!("BAD SERVER: {:?} AND SEEN PORTS {:?}", server.clone(), duplicate_ports);
                 }
             }
             let vec_host_str = vec_host.iter().map(|h| h.as_str()).collect();
-            println!("THE GOODS SERVERS: {:?}", vec_host_str);
+            // println!("THE GOODS SERVERS: {:?}", vec_host_str);
 
             // FROM ALOU
             let running = Arc::new(AtomicBool::new(true));

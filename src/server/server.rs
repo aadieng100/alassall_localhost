@@ -64,7 +64,7 @@ impl Server {
                listener.register();
            }
        }
-       println!("THE LISTENERS: {:#?}", self.listeners);
+    //    println!("THE LISTENERS: {:#?}", self.listeners);
         let mut events = vec![epoll_event { events: 0, u64: 0 }; MAX_EVENTS];
         while running.load(Ordering::SeqCst) {
             let num_events = unsafe {
@@ -142,7 +142,7 @@ fn handle_client(stream: &mut TcpStream, sessions: Arc<Mutex<HashMap<String, Has
                 let session = sessions.entry(session_id.clone()).or_insert_with(HashMap::new);
                 // Now you can use the `session` HashMap to store/retrieve session-specific data
                 
-                println!("LES SESSIONS...: {:?}", sessions);
+                // println!("LES SESSIONS...: {:?}", sessions);
                 // Handle the request
                 if request.path == "/" {
                     serve_static(&"./www/index.html", stream, session_id.clone());

@@ -7,8 +7,22 @@ pub fn init_dir(servers: &ServerConfig) -> Result<(), io::Error> {
     // delete_dir_contents()?;
 
     for server in &servers.servers {
-        let directory = format!("{}", server.host.replace(".", "_"));
+        // let directory = format!("{}", server.host.replace(".", "_"));
+        let mut directory = String::new();
+        let mut root_dir = String::new();
+        let mut sub_dir = String::new();
+        server.routes.iter().for_each(|s| {
+            if s.path == "/" {
+                directory = s.root_directory.clone()
+            } else {
+                sub_dir = s.path.clone();
+                root_dir = s.root_directory.clone();
+            }
+        }); 
         create_dir(&directory)?;
+        if server.routes.len() > 1 {
+            create_sub_dir(&root_dir, &sub_dir)?;
+        }
         // println!("Dossier '{}' créé avec succès", directory);
     }
 
@@ -17,6 +31,11 @@ pub fn init_dir(servers: &ServerConfig) -> Result<(), io::Error> {
 
 fn create_dir(directory: &str) -> io::Result<()> {
     fs::create_dir_all(format!("./www/{}", directory))?;
+    Ok(())
+}
+fn create_sub_dir(root_directory: &str, directory: &str) -> io::Result<()> {
+    println!("DIR TO CREATE: {}{}", root_directory, directory);
+    fs::create_dir_all(format!("./www/{}{}", root_directory, directory))?;
     Ok(())
 }
 
