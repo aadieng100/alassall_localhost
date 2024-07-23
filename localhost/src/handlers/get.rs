@@ -4,7 +4,11 @@ use crate::interface::get_interface_html;
 use std::fs;
 use std::path::PathBuf;
 
-pub fn handle_get(request: &HttpRequest, root_directory: &str, error_pages_path: &str) -> HttpResponse {
+pub fn handle_get(
+    request: &HttpRequest,
+    root_directory: &str,
+    error_pages_path: &str,
+) -> HttpResponse {
     let mut requested_file = PathBuf::from(root_directory);
 
     if request.path == "/" {

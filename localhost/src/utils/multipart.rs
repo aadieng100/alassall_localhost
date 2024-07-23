@@ -34,8 +34,13 @@ pub fn parse_multipart(body: &str, boundary: &str) -> MultipartFormData {
 
             if disposition_info.starts_with("name=") {
                 let name = disposition_info[5..].trim_matches('"').to_string();
-                if let Some(filename_part) = disposition_parts.find(|part| part.trim().starts_with("filename=")) {
-                    let filename = filename_part.trim_start_matches("filename=").trim_matches('"').to_string();
+                if let Some(filename_part) =
+                    disposition_parts.find(|part| part.trim().starts_with("filename="))
+                {
+                    let filename = filename_part
+                        .trim_start_matches("filename=")
+                        .trim_matches('"')
+                        .to_string();
                     files.insert(name, (filename, body_section.to_string()));
                 } else {
                     fields.insert(name, body_section.to_string());

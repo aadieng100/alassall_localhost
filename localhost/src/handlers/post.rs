@@ -1,15 +1,16 @@
-use crate::http::{HttpRequest, HttpResponse, StatusCode};
 use crate::errors::error_pages::get_error_page;
+use crate::handlers::delete::handle_delete;
+use crate::http::{HttpRequest, HttpResponse, StatusCode};
+use std::collections::HashMap;
 use std::fs;
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path};
 
 fn extract_filename_from_part_body(body: &Vec<u8>) -> Option<String> {
     let body_str = String::from_utf8_lossy(body);
     for line in body_str.lines() {
         if line.starts_with("Content-Disposition:") {
-            if let Some(filename) = line.split(';')
-                .find(|s| s.trim().starts_with("filename=")) {
+            if let Some(filename) = line.split(';').find(|s| s.trim().starts_with("filename=")) {
                 return Some(filename.split('=').nth(1)?.trim_matches('"').to_string());
             }
         }
@@ -22,7 +23,7 @@ fn extract_file_content(body: &Vec<u8>) -> Vec<u8> {
     let mut in_content = false;
     let mut file_content = Vec::new();
     let boundary_prefix = "-----------------------------";
-    
+
     for line in body_str.lines() {
         if in_content {
             if line.starts_with(boundary_prefix) {
@@ -42,17 +43,52 @@ fn extract_file_content(body: &Vec<u8>) -> Vec<u8> {
     file_content
 }
 
-pub fn handle_post(request: &HttpRequest, root_directory: &str, error_pages_path: &str) -> HttpResponse {
+pub fn handle_post(
+    request: &HttpRequest,
+    root_directory: &str,
+    error_pages_path: &str,
+) -> HttpResponse {
+    // Vérifier si la requête est une DELETE déguisée en POST
+    println!("{:?}", (&request.body));
+    println!();
+    println!();
+    println!();
+    println!();
+    let mut form_data = HashMap::new();
+
+    // Vérifier si la requête a un corps
+    if let Some(body) = &request.body {
+        for pair in body.split('&') {
+            let mut key_value = pair.splitn(2, '=');
+            if let (Some(key), Some(value)) = (key_value.next(), key_value.next()) {
+                let key = urlencoding::decode(key).unwrap_or_else(|_| key.to_string());
+                let value = urlencoding::decode(value).unwrap_or_else(|_| value.to_string());
+                form_data.insert(key, value);
+            }
+        }
+    }
+
+
+    if let Some(method) = form_data.get("_method") {
+        if method == "DELETE" {
+            return handle_delete(request, root_directory, error_pages_path);
+        }
+    } else {
+        println!("MERDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE");
+    }
+
     if let Some(multipart_data) = &request.multipart_data {
         println!("Multipart data detected");
         for part in multipart_data {
             println!("Processing multipart part");
             println!("Part headers: {:?}", part.headers);
-            
-            let filename = part.headers.get("Content-Disposition")
+
+            let filename = part
+                .headers
+                .get("Content-Disposition")
                 .and_then(|cd| extract_filename(cd))
                 .or_else(|| extract_filename_from_part_body(&part.body));
-            
+
             if let Some(filename) = filename {
                 println!("Extracted filename: {}", filename);
                 let requested_file = format!("{}/{}", root_directory, filename);
@@ -62,7 +98,8 @@ pub fn handle_post(request: &HttpRequest, root_directory: &str, error_pages_path
                     if !parent_dir.exists() {
                         if let Err(_) = fs::create_dir_all(parent_dir) {
                             let error_page = get_error_page(500, error_pages_path);
-                            let mut response = HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError);
+                            let mut response =
+                                HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError);
                             response.set_body(&error_page);
                             return response;
                         }
@@ -73,24 +110,28 @@ pub fn handle_post(request: &HttpRequest, root_directory: &str, error_pages_path
 
                 match fs::File::create(&requested_file) {
                     Ok(mut file) => {
-                        if file_content.len() > 10_485_760 { // 10MB
+                        if file_content.len() > 10_485_760 {
+                            // 10MB
                             let error_page = get_error_page(413, error_pages_path);
-                            let mut response = HttpResponse::new("HTTP/1.1", StatusCode::PayloadTooLarge);
+                            let mut response =
+                                HttpResponse::new("HTTP/1.1", StatusCode::PayloadTooLarge);
                             response.set_body(&error_page);
                             return response;
                         }
                         if let Err(_) = file.write_all(&file_content) {
                             let error_page = get_error_page(500, error_pages_path);
-                            let mut response = HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError);
+                            let mut response =
+                                HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError);
                             response.set_body(&error_page);
                             return response;
                         }
                         println!("File written successfully");
-                    },
+                    }
                     Err(e) => {
                         eprintln!("Failed to create file: {}", e);
                         let error_page = get_error_page(500, error_pages_path);
-                        let mut response = HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError);
+                        let mut response =
+                            HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError);
                         response.set_body(&error_page);
                         return response;
                     }
@@ -111,11 +152,11 @@ pub fn handle_post(request: &HttpRequest, root_directory: &str, error_pages_path
                     <script type="text/javascript">
                         setTimeout(function() {
                             window.location.href = "/";
-                        }, 2000); // Redirection après 2 secondes
+                        }, 100); // Redirection après 2 secondes
                     </script>
                 </body>
             </html>
-            "#
+            "#,
         );
         println!("Sending success response for multipart");
         return response;
@@ -124,7 +165,11 @@ pub fn handle_post(request: &HttpRequest, root_directory: &str, error_pages_path
     }
 
     // Handle non-multipart POST requests
-    let filename = request.headers.get("file").unwrap_or(&"".to_string()).to_string();
+    let filename = request
+        .headers
+        .get("file")
+        .unwrap_or(&"".to_string())
+        .to_string();
 
     if filename.is_empty() {
         let error_page = get_error_page(400, error_pages_path);
@@ -150,7 +195,8 @@ pub fn handle_post(request: &HttpRequest, root_directory: &str, error_pages_path
     match fs::File::create(&requested_file) {
         Ok(mut file) => {
             if let Some(body) = &request.body {
-                if body.len() > 10_485_760 { // 10MB
+                if body.len() > 10_485_760 {
+                    // 10MB
                     let error_page = get_error_page(413, error_pages_path);
                     let mut response = HttpResponse::new("HTTP/1.1", StatusCode::PayloadTooLarge);
                     response.set_body(&error_page);
@@ -158,7 +204,8 @@ pub fn handle_post(request: &HttpRequest, root_directory: &str, error_pages_path
                 }
                 if let Err(_) = file.write_all(body.as_bytes()) {
                     let error_page = get_error_page(500, error_pages_path);
-                    let mut response = HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError);
+                    let mut response =
+                        HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError);
                     response.set_body(&error_page);
                     return response;
                 }
@@ -185,7 +232,7 @@ pub fn handle_post(request: &HttpRequest, root_directory: &str, error_pages_path
                         </script>
                     </body>
                 </html>
-                "#
+                "#,
             );
             println!("Sending success response for non-multipart");
             return response;
@@ -198,7 +245,7 @@ pub fn handle_post(request: &HttpRequest, root_directory: &str, error_pages_path
             return response;
         }
     }
-    
+
     let error_page = get_error_page(400, error_pages_path);
     let mut response = HttpResponse::new("HTTP/1.1", StatusCode::BadRequest);
     response.set_body(&error_page);

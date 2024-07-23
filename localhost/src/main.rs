@@ -1,17 +1,16 @@
-mod http;
-mod server;
-mod utils;
-mod handlers;
 mod config;
 mod errors;
+mod handlers;
+mod http;
 mod interface;
+mod server;
+mod utils;
 
-
+use crate::config::{load_config, ServerConfig};
+use crate::server::Server;
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::collections::HashMap;
-use crate::server::Server;
-use crate::config::{ServerConfig, load_config};
 use std::thread;
 
 fn main() {
@@ -35,7 +34,10 @@ fn main() {
 
             println!("Root directories:");
             for (host_port, directory) in &root_directories {
-                println!("Host: {}, Port: {}, Directory: {}", host_port.0, host_port.1, directory);
+                println!(
+                    "Host: {}, Port: {}, Directory: {}",
+                    host_port.0, host_port.1, directory
+                );
             }
 
             let vec_host_str: Vec<&str> = vec_host.iter().map(|h| h.as_str()).collect();

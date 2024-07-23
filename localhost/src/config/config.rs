@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
-use std::fs;
 use std::collections::HashMap;
+use std::fs;
 
 #[derive(Debug, Deserialize, Serialize)]
 pub struct ServerConfig {

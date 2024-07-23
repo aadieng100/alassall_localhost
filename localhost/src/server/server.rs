@@ -1,15 +1,15 @@
+use crate::config::ServerConfig;
+use crate::handlers::{handle_delete, handle_get, handle_post};
 use crate::http::{HttpRequest, HttpResponse, StatusCode};
 use crate::server::listener::Listener;
-use crate::config::ServerConfig;
-use crate::handlers::{handle_get, handle_post, handle_delete};
+use libc::{epoll_create1, epoll_ctl, epoll_event, epoll_wait, EPOLL_CTL_DEL};
 use std::collections::HashMap;
-use std::io::{Read, Write};
 use std::error::Error;
+use std::io::{Read, Write};
 use std::net::TcpStream;
-use std::sync::{Arc, Mutex};
 use std::os::unix::io::{AsRawFd, RawFd};
 use std::sync::atomic::{AtomicBool, Ordering};
-use libc::{epoll_create1, epoll_ctl, epoll_event, epoll_wait, EPOLL_CTL_DEL};
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 const MAX_EVENTS: usize = 1024;
@@ -127,17 +127,33 @@ impl Server {
     pub fn handle_request(
         &self,
         stream: &mut TcpStream,
-        request: &HttpRequest
+        request: &HttpRequest,
     ) -> Result<(), Box<dyn Error>> {
-        let host_port = request.headers.get("Host").unwrap_or(&String::from("127.0.0.1:8080")).to_string();
-        let host = host_port.split(':').next().unwrap_or(&host_port).to_string();
-        let port = host_port.split(':').nth(1).unwrap_or("8080").parse::<u16>().unwrap_or(8080);
-    
-        let root_directory = self.config.servers.iter()
+        let host_port = request
+            .headers
+            .get("Host")
+            .unwrap_or(&String::from("127.0.0.1:8080"))
+            .to_string();
+        let host = host_port
+            .split(':')
+            .next()
+            .unwrap_or(&host_port)
+            .to_string();
+        let port = host_port
+            .split(':')
+            .nth(1)
+            .unwrap_or("8080")
+            .parse::<u16>()
+            .unwrap_or(8080);
+
+        let root_directory = self
+            .config
+            .servers
+            .iter()
             .find(|server| server.host == host && server.ports.contains(&port))
             .and_then(|server| server.directories.get(&port))
             .map(|dir| dir.clone());
-    
+
         if let Some(directory) = root_directory {
             match request.method.as_str() {
                 "GET" => {
@@ -163,13 +179,15 @@ impl Server {
             response.set_body("Répertoire racine non trouvé pour l'hôte et le port donnés");
             self.send_response(stream, &response)?;
         }
-    
+
         Ok(())
     }
-    
-    
-    
-    fn send_response(&self, stream: &mut TcpStream, response: &HttpResponse) -> Result<(), std::io::Error> {
+
+    fn send_response(
+        &self,
+        stream: &mut TcpStream,
+        response: &HttpResponse,
+    ) -> Result<(), std::io::Error> {
         let response_str = response.to_string();
         stream.write_all(response_str.as_bytes())?;
         stream.flush()?;

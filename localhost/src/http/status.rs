@@ -1,6 +1,6 @@
 #[derive(Debug, Clone, Copy)]
 pub enum StatusCode {
-    Ok = 200,   
+    Ok = 200,
     BadRequest = 400,
     Forbidden = 403,
     NotFound = 404,

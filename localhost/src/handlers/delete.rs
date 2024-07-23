@@ -1,11 +1,19 @@
-use crate::http::{HttpRequest, HttpResponse, StatusCode};
 use crate::errors::error_pages::get_error_page;
+use crate::http::{HttpRequest, HttpResponse, StatusCode};
 use std::fs;
 use std::path::Path;
 
-pub fn handle_delete(request: &HttpRequest, root_directory: &str, error_pages_path: &str) -> HttpResponse {
+pub fn handle_delete(
+    request: &HttpRequest,
+    root_directory: &str,
+    error_pages_path: &str,
+) -> HttpResponse {
     // Extraire le nom du fichier à partir du chemin de la requête
-    let requested_file = format!("{}/{}", root_directory, request.path.trim_start_matches('/'));
+    let requested_file = format!(
+        "{}/{}",
+        root_directory,
+        request.path.trim_start_matches('/')
+    );
     println!("Requested file to delete: {}", requested_file);
 
     // Vérifier si le fichier existe
@@ -29,15 +37,15 @@ pub fn handle_delete(request: &HttpRequest, root_directory: &str, error_pages_pa
                         <script type="text/javascript">
                             setTimeout(function() {
                                 window.location.href = "/";
-                            }, 2000); // Redirection après 2 secondes
+                            }, 100); // Redirection après 2 secondes
                         </script>
                     </body>
                     </html>
-                    "#
+                    "#,
                 );
                 println!("File deleted successfully");
                 return response;
-            },
+            }
             Err(e) => {
                 // Gestion des erreurs si la suppression échoue
                 eprintln!("Failed to delete file: {}", e);

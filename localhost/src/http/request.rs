@@ -51,7 +51,11 @@ impl HttpRequest {
         println!("Headers: {:?}", headers);
 
         let body_str = lines.collect::<Vec<&str>>().join("\n");
-        let mut body = if body_str.is_empty() { None } else { Some(body_str) };
+        let mut body = if body_str.is_empty() {
+            None
+        } else {
+            Some(body_str)
+        };
 
         let mut multipart_data = None;
         if let Some(content_type) = headers.get("Content-Type") {
@@ -59,7 +63,10 @@ impl HttpRequest {
             if content_type.starts_with("multipart/form-data") {
                 println!("Multipart form data detected");
                 println!("Raw multipart body:\n{}", body.as_deref().unwrap_or(""));
-                multipart_data = Some(Self::parse_multipart(body.as_deref().unwrap_or(""), content_type)?);
+                multipart_data = Some(Self::parse_multipart(
+                    body.as_deref().unwrap_or(""),
+                    content_type,
+                )?);
                 println!("Multipart data parsed: {:?}", multipart_data);
                 body = None;
             }
