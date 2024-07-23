@@ -8,7 +8,7 @@ use std::{
 
 use crate::{http::{HttpResponse, StatusCode}, server::get_ip_adress};
 
-pub fn serve_static(file_path: &str, stream: &mut TcpStream) {
+pub fn serve_static(file_path: &str, stream: &mut TcpStream, session_id: String) {
     if !Path::new(file_path).exists() {
         serve_404(stream);
         return;
@@ -30,10 +30,12 @@ pub fn serve_static(file_path: &str, stream: &mut TcpStream) {
                 "css" => "text/css",
                 _ => "application/octet-stream", // type par défaut
             };
+            // ADD THE COOKIE IN THE HEADER
             let response = format!(
-                "HTTP/1.1 200 OK\r\nContent-Type: {}\r\nContent-Length: {}\r\n\r\n",
+                "HTTP/1.1 200 OK\r\nContent-Type: {}\r\nContent-Length: {}\r\nSet-Cookie: session_id={}; Path=/; HttpOnly; Max-Age=30\r\n\r\n",
                 content_type,
-                content.len()
+                content.len(),
+                session_id
             );
             stream.write(response.as_bytes()).unwrap();
             stream.write(&content).unwrap();
@@ -62,7 +64,7 @@ fn execute_php(file_path: &str, stream: &mut TcpStream) {
             "Erreur dans l'exécution de PHP : {}",
             String::from_utf8_lossy(&output.stderr)
         );
-        serve_500(stream); // Serve 500 error if PHP execution fails
+        serve_500(stream);
     }
 }
 fn execute_python(file_path: &str, stream: &mut TcpStream) {
@@ -126,10 +128,15 @@ pub fn list_files(dir_path: &str, stream: &mut TcpStream) -> io::Result<()> {
         content.push_str(dir_path);
         content.push_str("</h1><ul>");
         for entry in entries {
+            let metadata = fs::metadata(&entry)?;
             if let Some(name) = entry.file_name() {
                 content.push_str("<li><a href=\"");
                 content.push_str(name.to_str().unwrap());
-                content.push_str("\">");
+                if metadata.is_dir() {
+                    content.push_str("/\">");
+                }else {
+                    content.push_str("\">");
+                }
                 content.push_str(name.to_str().unwrap());
                 content.push_str("</a></li>");
             }
@@ -164,9 +171,4 @@ pub fn execute_cgi(cgi_path: &str, stream: &mut TcpStream) {
     );
     stream.write(response.as_bytes()).unwrap();
     stream.write(&output.stdout).unwrap();
-}
-
-fn permission(sever: &str, path: &str) -> bool{
-    
-    true
 }

@@ -17,6 +17,7 @@ use crate::utils::init_dir;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread;
+use  std::collections::HashSet;
 
 use localhost::{cgi::*, config::*, server::Server};
 
@@ -30,12 +31,30 @@ fn main() {
             }
 
             let mut vec_host = Vec::new();
+            
             for server in config.servers {
-                for port in server.ports {
-                    vec_host.push(format!("{}:{}", server.host, port))
+                let mut seen_ports: HashSet<String> = HashSet::new();
+                let mut duplicate_ports: Vec<String> = Vec::new();
+                for port in server.ports.clone() {
+                    let host_port = format!("{}:{}", server.host, port);
+                    if !seen_ports.insert(port.to_string()) {
+                        duplicate_ports.push(port.to_string());
+                    } 
+                    // vec_host.push(host_port.clone());
+
+                    if duplicate_ports.is_empty() {
+                        vec_host.push(host_port.clone());
+                    } else {
+                        vec_host.pop();
+                        break;
+                    }
+                }
+                if !duplicate_ports.is_empty() {
+                    println!("BAD SERVER: {:?} AND SEEN PORTS {:?}", server.clone(), duplicate_ports);
                 }
             }
             let vec_host_str = vec_host.iter().map(|h| h.as_str()).collect();
+            println!("THE GOODS SERVERS: {:?}", vec_host_str);
 
             // FROM ALOU
             let running = Arc::new(AtomicBool::new(true));
@@ -45,10 +64,10 @@ fn main() {
             let running1: Arc<AtomicBool> = Arc::clone(&running);
 
             let handle = thread::spawn(move || {
-                println!(
-                    "Serveur 1 démarré sur http://{:?}",
-                    server.listeners[0].listener.local_addr().unwrap()
-                );
+                // println!(
+                //     "Serveur 1 démarré sur http://{:?}",
+                //     server.listeners[0].listener.local_addr().unwrap()
+                // );
                 server.start(running1);
             });
 
