@@ -64,7 +64,7 @@ impl Server {
                listener.register();
            }
        }
-       println!("THE LISTENERS: {:#?}", self.listeners);
+    //    println!("THE LISTENERS: {:#?}", self.listeners);
         let mut events = vec![epoll_event { events: 0, u64: 0 }; MAX_EVENTS];
         while running.load(Ordering::SeqCst) {
             let num_events = unsafe {

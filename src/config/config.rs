@@ -29,7 +29,7 @@ pub struct Route {
 
 #[derive(Debug, Deserialize, Serialize)]
 pub struct CGI {
-    pub extension: String,
+    pub extension: Vec<String>,
     pub executable: String,
 }
 

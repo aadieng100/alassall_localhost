@@ -24,7 +24,7 @@ use localhost::{cgi::*, config::*, server::Server};
 fn main() {
     match load_config("server_config.yaml") {
         Ok(config) => {
-            // println!("Config loaded successfully: {:#?}", config);
+            println!("Config loaded successfully: {:#?}", config.routes);
             if let Err(err) = init_dir(&config) {
                 eprintln!("Erreur lors de l'initialisation des répertoires : {}", err);
                 return;
@@ -54,7 +54,7 @@ fn main() {
                 }
             }
             let vec_host_str = vec_host.iter().map(|h| h.as_str()).collect();
-            println!("THE GOODS SERVERS: {:?}", vec_host_str);
+            // println!("THE GOODS SERVERS: {:?}", vec_host_str);
 
             // FROM ALOU
             let running = Arc::new(AtomicBool::new(true));

@@ -35,5 +35,5 @@ routes:
     directory_listing: true
     redirection: "/new_location"
     cgi:
-      extension: ".php"
+      extension: ["php", "py", "html"]
       executable: "/usr/bin/php-cgi"
