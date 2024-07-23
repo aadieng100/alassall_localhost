@@ -152,7 +152,7 @@ pub fn handle_post(
                     <script type="text/javascript">
                         setTimeout(function() {
                             window.location.href = "/";
-                        }, 100); // Redirection après 2 secondes
+                        }, 2000); // Redirection après 2 secondes
                     </script>
                 </body>
             </html>

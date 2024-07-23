@@ -13,10 +13,7 @@ pub fn get_interface_html(root_directory: &str) -> String {
                             r#"
                             <li class="file-item">
                                 <a href="/{file_name_str}">{file_name_str}</a>
-                                <form id="delete_{file_name_str}" action="/{file_name_str}" method="post" style="display: inline;">
-                                    <input type="hidden" name="_method" value="DELETE">
-                                    <button type="submit">Supprimer</button>
-                                </form>
+                                <button onclick="deleteFile('{file_name_str}')" style="display: inline;">Supprimer</button>
                             </li>
                             "#,
                             file_name_str = file_name_str
@@ -59,7 +56,7 @@ pub fn get_interface_html(root_directory: &str) -> String {
         }}
         .form-container input, .form-container button {{
             display: block;
-            width: 100%;
+            width: auto;
             padding: 10px;
             margin: 5px 0;
         }}
@@ -97,13 +94,26 @@ pub fn get_interface_html(root_directory: &str) -> String {
         li.file-item a:hover {{
             text-decoration: underline;
         }}
-        li.file-item form {{
+        li.file-item button {{
             margin-left: 10px;
         }}
         .form-container h2 {{
             text-align: center;
         }}
     </style>
+    <script>
+        function deleteFile(fileName) {{
+            fetch('/' + fileName, {{
+                method: 'DELETE'
+            }}).then(response => {{
+                if (response.ok) {{
+                    window.location.reload();
+                }} else {{
+                    alert('Échec de la suppression du fichier');
+                }}
+            }});
+        }}
+    </script>
 </head>
 <body>
     <div class="container">
