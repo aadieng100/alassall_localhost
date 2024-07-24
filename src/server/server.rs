@@ -130,12 +130,11 @@ fn handle_client(stream: &mut TcpStream, sessions: Arc<Mutex<HashMap<String, Has
                 for serv in new_servers_config.servers{
                     if hosts[0] == serv.host {
                         for r in serv.routes {
-                            if request.path == r.path {
-                                if r.methods.contains(&request.method){
-                                    println!("OK THE METHOD IS ALLOWED.......")
-                                } else {
-                                    println!("OOPS THE METHOD IS NOT ALLOWED.......");
-                                    serve_405(stream)
+                            if request.path.trim_matches('/') == r.path.trim_matches('/') {
+                                if !r.methods.contains(&request.method){
+                                    // println!("OK THE METHOD IS ALLOWED.......")
+                                    let err_path = serv.error_pages.get(&405);
+                                    serve_405(stream, err_path);
                                 }
                             }
                         }

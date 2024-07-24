@@ -33,6 +33,7 @@ fn main() {
             let mut vec_host = Vec::new();
             let new_config = config.clone();
             for server in new_config.servers {
+                let is_overflow_port: bool = server.ports.iter().any(|p| *p < 1 || *p > 65535);
                 let mut seen_ports: HashSet<String> = HashSet::new();
                 let mut duplicate_ports: Vec<String> = Vec::new();
                 for port in server.ports.clone() {
@@ -42,7 +43,7 @@ fn main() {
                     } 
                     // vec_host.push(host_port.clone());
 
-                    if duplicate_ports.is_empty() {
+                    if duplicate_ports.is_empty() && !is_overflow_port{
                         vec_host.push(host_port.clone());
                     } else {
                         vec_host.pop();
@@ -82,6 +83,6 @@ fn main() {
             println!("Les serveurs ont été arrêtés");
             // END ALOU
         }
-        Err(e) => eprintln!("Failed to load config: {}", e),
+        Err(e) => eprintln!("Failed to load config file: {}", e),
     }
 }

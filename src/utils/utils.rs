@@ -1,4 +1,5 @@
 use std::fs;
+use std::fs::File;
 use std::io;
 
 use localhost::config::ServerConfig;
@@ -18,11 +19,11 @@ pub fn init_dir(servers: &ServerConfig) -> Result<(), io::Error> {
                 sub_dir = s.path.clone();
                 root_dir = s.root_directory.clone();
             }
+            let _dir = create_dir(&directory);
+            if server.routes.len() > 1 {
+                let _sub_dir = create_sub_dir(&root_dir, &sub_dir);
+            }
         }); 
-        create_dir(&directory)?;
-        if server.routes.len() > 1 {
-            create_sub_dir(&root_dir, &sub_dir)?;
-        }
         // println!("Dossier '{}' créé avec succès", directory);
     }
 
@@ -34,8 +35,14 @@ fn create_dir(directory: &str) -> io::Result<()> {
     Ok(())
 }
 fn create_sub_dir(root_directory: &str, directory: &str) -> io::Result<()> {
-    println!("DIR TO CREATE: ./www/{}{}", &root_directory[..(root_directory.len()-1)], directory);
-    fs::create_dir_all(format!("./www/{}{}", &root_directory[..(root_directory.len()-1)], directory))?;
+    // println!("DIR/FILE TO CREATE: ./www/{}{}", root_directory, directory.trim_start_matches('/'));
+    match File::create(format!("./www/{}{}", root_directory, directory.trim_start_matches('/'))) {
+        Ok(_) =>println!("file created......"),
+        Err(_) => {
+            fs::create_dir_all(format!("./www/{}{}", root_directory, directory))?;
+            println!("directory created......");
+        }
+    }
     Ok(())
 }
 

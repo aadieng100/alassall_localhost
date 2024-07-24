@@ -10,7 +10,7 @@ pub struct ServerConfig {
 #[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct Server {
     pub host: String,
-    pub ports: Vec<u16>,
+    pub ports: Vec<u64>,
     pub default_server_name: String,
     pub error_pages: std::collections::HashMap<u16, String>,
     pub client_body_size_limit: usize,
