@@ -14,6 +14,7 @@ use std::time::Instant;
 
 const MAX_EVENTS: usize = 1024;
 const TIMEOUT: i32 = 1000;
+const CHUNK_SIZE: usize = 8192; // Taille du chunk pour les réponses chunked
 
 pub struct Server {
     pub listeners: Vec<Listener>,
@@ -88,36 +89,39 @@ impl Server {
 
     pub fn handle_client(&self, stream: &mut TcpStream) -> Result<(), Box<dyn Error>> {
         println!("Handling client connection");
-        let mut buffer = [0; 1024];
-        match stream.read(&mut buffer) {
-            Ok(0) => {
-                println!("Client disconnected");
-                return Err(Box::new(std::io::Error::new(
-                    std::io::ErrorKind::UnexpectedEof,
-                    "Connection closed",
-                )));
-            }
-            Ok(size) => {
-                println!("Read {} bytes from client", size);
-                let request_str = String::from_utf8_lossy(&buffer[..size]);
-                if let Ok(request) = HttpRequest::parse(&request_str) {
-                    // println!("Parsed HTTP request: {:?}", request);
-                    if let Err(e) = self.handle_request(stream, &request) {
-                        println!("Error handling request: {:?}", e);
-                    }
-                } else {
-                    let mut response = HttpResponse::new("HTTP/1.1", StatusCode::BadRequest);
-                    response.set_body("Bad Request");
-                    self.send_response(stream, &response)?;
+        let mut buffer = Vec::new();
+        let mut temp_buffer = [0; 1024];
+        
+        loop {
+            match stream.read(&mut temp_buffer) {
+                Ok(0) => {
+                    println!("Client disconnected");
+                    return Err(Box::new(std::io::Error::new(
+                        std::io::ErrorKind::UnexpectedEof,
+                        "Connection closed",
+                    )));
                 }
-                println!("Flushing and shutting down stream");
-                stream.shutdown(std::net::Shutdown::Both)?;
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                println!("Would block, trying again later");
-            }
-            Err(e) => {
-                println!("Error reading from stream: {:?}", e);
+                Ok(size) => {
+                    println!("Read {} bytes from client", size);
+                    buffer.extend_from_slice(&temp_buffer[..size]);
+                    
+                    if let Ok(request) = HttpRequest::parse(&String::from_utf8_lossy(&buffer)) {
+                        if let Err(e) = self.handle_request(stream, &request) {
+                            println!("Error handling request: {:?}", e);
+                        }
+                        println!("Flushing and shutting down stream");
+                        stream.shutdown(std::net::Shutdown::Both)?;
+                        break;
+                    }
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                    println!("Would block, trying again later");
+                    break;
+                }
+                Err(e) => {
+                    println!("Error reading from stream: {:?}", e);
+                    return Err(Box::new(e));
+                }
             }
         }
         println!("Client handled successfully");
@@ -169,18 +173,18 @@ impl Server {
                         self.send_response(stream, &response)?;
                     }
                     _ => {
-                        let mut response = HttpResponse::new("HTTP/1.1", StatusCode::MethodNotAllowed);
+                        let mut response = HttpResponse::new("HTTP/1.1", StatusCode::MethodNotAllowed, false);
                         response.set_body("Méthode non autorisée");
                         self.send_response(stream, &response)?;
                     }
                 }
             } else {
-                let mut response = HttpResponse::new("HTTP/1.1", StatusCode::NotFound);
+                let mut response = HttpResponse::new("HTTP/1.1", StatusCode::NotFound, false);
                 response.set_body("Répertoire racine non trouvé pour l'hôte et le port donnés");
                 self.send_response(stream, &response)?;
             }
         } else {
-            let mut response = HttpResponse::new("HTTP/1.1", StatusCode::NotFound);
+            let mut response = HttpResponse::new("HTTP/1.1", StatusCode::NotFound, false);
             response.set_body("Serveur non trouvé pour l'hôte et le port donnés");
             self.send_response(stream, &response)?;
         }
@@ -193,8 +197,49 @@ impl Server {
         stream: &mut TcpStream,
         response: &HttpResponse,
     ) -> Result<(), std::io::Error> {
-        let response_str = response.to_string();
-        stream.write_all(response_str.as_bytes())?;
+        if response.is_chunked {
+            println!("Sending chunked response");
+            self.send_chunked_response(stream, response)
+        } else {
+            let response_str = response.to_string();
+            println!("Sending response without chunked encoding: {}", response_str);
+            stream.write_all(response_str.as_bytes())?;
+            stream.flush()?;
+            Ok(())
+        }
+    }
+
+    fn send_chunked_response(
+        &self,
+        stream: &mut TcpStream,
+        response: &HttpResponse,
+    ) -> Result<(), std::io::Error> {
+        // Envoyer les en-têtes
+        let headers = format!("{} {}\r\n", response.version, response.status);
+        println!("Sending headers for chunked response: {}", headers);
+        stream.write_all(headers.as_bytes())?;
+        for (key, value) in &response.headers {
+            let header_line = format!("{}: {}\r\n", key, value);
+            println!("Sending header for chunked response: {}", header_line);
+            stream.write_all(header_line.as_bytes())?;
+        }
+        stream.write_all(b"\r\n")?;
+
+        // Envoyer le corps en chunks
+        if let Some(body) = &response.body {
+            println!("Sending chunked body");
+            for chunk in body.as_bytes().chunks(CHUNK_SIZE) {
+                let chunk_size = format!("{:X}\r\n", chunk.len());
+                println!("Sending chunk of size: {}", chunk_size);
+                stream.write_all(chunk_size.as_bytes())?;
+                stream.write_all(chunk)?;
+                stream.write_all(b"\r\n")?;
+            }
+            // Marquer la fin du contenu chunked
+            println!("Sending end of chunked response");
+            stream.write_all(b"0\r\n\r\n")?;
+        }
+
         stream.flush()?;
         Ok(())
     }

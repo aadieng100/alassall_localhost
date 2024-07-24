@@ -8,6 +8,7 @@ pub struct HttpRequest {
     pub headers: HashMap<String, String>,
     pub body: Option<String>,
     pub multipart_data: Option<Vec<MultipartPart>>,
+    pub is_chunked: bool,
 }
 
 #[derive(Debug)]
@@ -50,8 +51,14 @@ impl HttpRequest {
 
         println!("Headers: {:?}", headers);
 
+        let is_chunked = headers.get("Transfer-Encoding")
+            .map(|encoding| encoding.to_lowercase().contains("chunked"))
+            .unwrap_or(false);
+
         let body_str = lines.collect::<Vec<&str>>().join("\n");
-        let mut body = if body_str.is_empty() {
+        let body = if is_chunked {
+            Some(Self::parse_chunked_body(&body_str)?)
+        } else if body_str.is_empty() {
             None
         } else {
             Some(body_str)
@@ -68,7 +75,6 @@ impl HttpRequest {
                     content_type,
                 )?);
                 println!("Multipart data parsed: {:?}", multipart_data);
-                body = None;
             }
         }
 
@@ -79,7 +85,36 @@ impl HttpRequest {
             headers,
             body,
             multipart_data,
+            is_chunked,
         })
+    }
+
+    fn parse_chunked_body(body: &str) -> Result<String, &'static str> {
+        let mut parsed_body = String::new();
+        let mut lines = body.lines();
+
+        while let Some(size_line) = lines.next() {
+            let size = usize::from_str_radix(size_line.trim(), 16)
+                .map_err(|_| "Invalid chunk size")?;
+
+            if size == 0 {
+                break;
+            }
+
+            for _ in 0..size {
+                if let Some(line) = lines.next() {
+                    parsed_body.push_str(line);
+                    parsed_body.push('\n');
+                } else {
+                    return Err("Unexpected end of chunked body");
+                }
+            }
+
+            // Consume the empty line after each chunk
+            lines.next();
+        }
+
+        Ok(parsed_body)
     }
 
     fn parse_multipart(body: &str, content_type: &str) -> Result<Vec<MultipartPart>, &'static str> {

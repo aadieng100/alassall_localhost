@@ -22,7 +22,7 @@ pub fn handle_delete(
         match fs::remove_file(&requested_file) {
             Ok(_) => {
                 // Réponse de succès si la suppression a réussi
-                let mut response = HttpResponse::new("HTTP/1.1", StatusCode::Ok);
+                let mut response = HttpResponse::new("HTTP/1.1", StatusCode::Ok, false);
                 response.set_body(
                     r#"
                     <!DOCTYPE html>
@@ -50,7 +50,7 @@ pub fn handle_delete(
                 // Gestion des erreurs si la suppression échoue
                 eprintln!("Failed to delete file: {}", e);
                 let error_page = get_error_page(500, error_pages_path);
-                let mut response = HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError);
+                let mut response = HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError, false);
                 response.set_body(&error_page);
                 return response;
             }
@@ -58,7 +58,7 @@ pub fn handle_delete(
     } else {
         // Gestion du cas où le fichier n'existe pas
         let error_page = get_error_page(404, error_pages_path);
-        let mut response = HttpResponse::new("HTTP/1.1", StatusCode::NotFound);
+        let mut response = HttpResponse::new("HTTP/1.1", StatusCode::NotFound, false);
         response.set_body(&error_page);
         return response;
     }
