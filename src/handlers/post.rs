@@ -4,7 +4,7 @@ use crate::http::{HttpRequest, HttpResponse, StatusCode};
 use std::collections::HashMap;
 use std::fs;
 use std::io::Write;
-use std::path::{Path};
+use std::path::Path;
 
 fn extract_filename_from_part_body(body: &Vec<u8>) -> Option<String> {
     let body_str = String::from_utf8_lossy(body);
@@ -47,6 +47,7 @@ pub fn handle_post(
     request: &HttpRequest,
     root_directory: &str,
     error_pages_path: &str,
+    client_body_size_limit: usize,
 ) -> HttpResponse {
     // Vérifier si la requête est une DELETE déguisée en POST
     println!("{:?}", (&request.body));
@@ -67,7 +68,6 @@ pub fn handle_post(
             }
         }
     }
-
 
     if let Some(method) = form_data.get("_method") {
         if method == "DELETE" {
@@ -110,8 +110,8 @@ pub fn handle_post(
 
                 match fs::File::create(&requested_file) {
                     Ok(mut file) => {
-                        if file_content.len() > 10_485_760 {
-                            // 10MB
+                        if file_content.len() > client_body_size_limit {
+                            // Vérifier la limite de taille de corps de requête
                             let error_page = get_error_page(413, error_pages_path);
                             let mut response =
                                 HttpResponse::new("HTTP/1.1", StatusCode::PayloadTooLarge);
@@ -195,8 +195,8 @@ pub fn handle_post(
     match fs::File::create(&requested_file) {
         Ok(mut file) => {
             if let Some(body) = &request.body {
-                if body.len() > 10_485_760 {
-                    // 10MB
+                if body.len() > client_body_size_limit {
+                    // Vérifier la limite de taille de corps de requête
                     let error_page = get_error_page(413, error_pages_path);
                     let mut response = HttpResponse::new("HTTP/1.1", StatusCode::PayloadTooLarge);
                     response.set_body(&error_page);
@@ -253,13 +253,13 @@ pub fn handle_post(
 }
 
 fn extract_filename(content_disposition: &str) -> Option<String> {
-    content_disposition
-        .split(';')
-        .find(|part| part.trim().starts_with("filename="))
-        .and_then(|filename_part| {
-            filename_part
-                .split('=')
-                .nth(1)
-                .map(|filename| filename.trim_matches('"').to_string())
-        })
+    let parts: Vec<&str> = content_disposition.split(';').collect();
+    for part in parts {
+        let part = part.trim();
+        if part.starts_with("filename=") {
+            let filename = part.split('=').nth(1)?.trim_matches('"').to_string();
+            return Some(filename);
+        }
+    }
+    None
 }

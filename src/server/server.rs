@@ -19,7 +19,7 @@ pub struct Server {
     pub listeners: Vec<Listener>,
     pub epoll_fd: RawFd,
     pub clients: Arc<Mutex<HashMap<RawFd, (TcpStream, Instant)>>>,
-    pub config: Arc<ServerConfig>, // Ajouter la configuration ici
+    pub config: Arc<ServerConfig>,
 }
 
 impl Server {
@@ -34,7 +34,7 @@ impl Server {
             listeners,
             epoll_fd,
             clients: Arc::new(Mutex::new(HashMap::new())),
-            config: Arc::new(config), // Initialiser la configuration ici
+            config: Arc::new(config),
         }
     }
 
@@ -146,37 +146,42 @@ impl Server {
             .parse::<u16>()
             .unwrap_or(8080);
 
-        let root_directory = self
+        let server_config = self
             .config
             .servers
             .iter()
-            .find(|server| server.host == host && server.ports.contains(&port))
-            .and_then(|server| server.directories.get(&port))
-            .map(|dir| dir.clone());
+            .find(|server| server.host == host && server.ports.contains(&port));
 
-        if let Some(directory) = root_directory {
-            match request.method.as_str() {
-                "GET" => {
-                    let response = handle_get(request, directory.as_str(), "errors");
-                    self.send_response(stream, &response)?;
+        if let Some(server) = server_config {
+            let root_directory = server.directories.get(&port).map(|dir| dir.clone());
+            if let Some(directory) = root_directory {
+                match request.method.as_str() {
+                    "GET" => {
+                        let response = handle_get(request, directory.as_str(), "errors");
+                        self.send_response(stream, &response)?;
+                    }
+                    "POST" => {
+                        let response = handle_post(request, directory.as_str(), "errors", server.client_body_size_limit);
+                        self.send_response(stream, &response)?;
+                    }
+                    "DELETE" => {
+                        let response = handle_delete(request, directory.as_str(), "errors");
+                        self.send_response(stream, &response)?;
+                    }
+                    _ => {
+                        let mut response = HttpResponse::new("HTTP/1.1", StatusCode::MethodNotAllowed);
+                        response.set_body("Méthode non autorisée");
+                        self.send_response(stream, &response)?;
+                    }
                 }
-                "POST" => {
-                    let response = handle_post(request, directory.as_str(), "errors");
-                    self.send_response(stream, &response)?;
-                }
-                "DELETE" => {
-                    let response = handle_delete(request, directory.as_str(), "errors");
-                    self.send_response(stream, &response)?;
-                }
-                _ => {
-                    let mut response = HttpResponse::new("HTTP/1.1", StatusCode::MethodNotAllowed);
-                    response.set_body("Méthode non autorisée");
-                    self.send_response(stream, &response)?;
-                }
+            } else {
+                let mut response = HttpResponse::new("HTTP/1.1", StatusCode::NotFound);
+                response.set_body("Répertoire racine non trouvé pour l'hôte et le port donnés");
+                self.send_response(stream, &response)?;
             }
         } else {
             let mut response = HttpResponse::new("HTTP/1.1", StatusCode::NotFound);
-            response.set_body("Répertoire racine non trouvé pour l'hôte et le port donnés");
+            response.set_body("Serveur non trouvé pour l'hôte et le port donnés");
             self.send_response(stream, &response)?;
         }
 
