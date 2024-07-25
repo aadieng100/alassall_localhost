@@ -1,12 +1,10 @@
 use crate::errors::error_pages::get_error_page;
-use crate::handlers::delete::handle_delete;
 use crate::http::{HttpRequest, HttpResponse, StatusCode};
-use std::collections::HashMap;
 use std::fs;
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-fn extract_filename_from_part_body(body: &Vec<u8>) -> Option<String> {
+fn extract_filename_from_part_body(body: &[u8]) -> Option<String> {
     let body_str = String::from_utf8_lossy(body);
     for line in body_str.lines() {
         if line.starts_with("Content-Disposition:") {
@@ -18,7 +16,7 @@ fn extract_filename_from_part_body(body: &Vec<u8>) -> Option<String> {
     None
 }
 
-fn extract_file_content(body: &Vec<u8>) -> Vec<u8> {
+fn extract_file_content(body: &[u8]) -> Vec<u8> {
     let body_str = String::from_utf8_lossy(body);
     let mut in_content = false;
     let mut file_content = Vec::new();
@@ -49,122 +47,77 @@ pub fn handle_post(
     error_pages_path: &str,
     client_body_size_limit: usize,
 ) -> HttpResponse {
-    // Vérifier si la requête est une DELETE déguisée en POST
-    println!("{:?}", (&request.body));
-    println!();
-    println!();
-    println!();
-    println!();
-    let mut form_data = HashMap::new();
+    let path = request.path.trim_start_matches('/'); // Chemin de l'URL
 
-    // Vérifier si la requête a un corps
     if let Some(body) = &request.body {
-        for pair in body.split('&') {
-            let mut key_value = pair.splitn(2, '=');
-            if let (Some(key), Some(value)) = (key_value.next(), key_value.next()) {
-                let key = urlencoding::decode(key).unwrap_or_else(|_| key.to_string());
-                let value = urlencoding::decode(value).unwrap_or_else(|_| value.to_string());
-                form_data.insert(key, value);
-            }
-        }
-    }
+        let body_bytes = body.as_bytes(); // Convertir en &[u8]
+        let filename = extract_filename_from_part_body(body_bytes);
 
-    if let Some(method) = form_data.get("_method") {
-        if method == "DELETE" {
-            return handle_delete(request, root_directory, error_pages_path);
-        }
-    } else {
-        println!("MERDEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE");
-    }
+        if let Some(filename) = filename {
+            let requested_file = PathBuf::from(root_directory).join(path).join(filename);
+            println!("Requested file: {}", requested_file.display());
 
-    if let Some(multipart_data) = &request.multipart_data {
-        println!("Multipart data detected");
-        for part in multipart_data {
-            println!("Processing multipart part");
-            println!("Part headers: {:?}", part.headers);
-
-            let filename = part
-                .headers
-                .get("Content-Disposition")
-                .and_then(|cd| extract_filename(cd))
-                .or_else(|| extract_filename_from_part_body(&part.body));
-
-            if let Some(filename) = filename {
-                println!("Extracted filename: {}", filename);
-                let requested_file = format!("{}/{}", root_directory, filename);
-                println!("Requested file: {}", requested_file);
-
-                if let Some(parent_dir) = Path::new(&requested_file).parent() {
-                    if !parent_dir.exists() {
-                        if let Err(_) = fs::create_dir_all(parent_dir) {
-                            let error_page = get_error_page(500, error_pages_path);
-                            let mut response =
-                                HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError, false);
-                            response.set_body(&error_page);
-                            return response;
-                        }
-                    }
-                }
-
-                let file_content = extract_file_content(&part.body);
-
-                match fs::File::create(&requested_file) {
-                    Ok(mut file) => {
-                        if file_content.len() > client_body_size_limit {
-                            // Vérifier la limite de taille de corps de requête
-                            let error_page = get_error_page(413, error_pages_path);
-                            let mut response =
-                                HttpResponse::new("HTTP/1.1", StatusCode::PayloadTooLarge, false);
-                            response.set_body(&error_page);
-                            return response;
-                        }
-                        if let Err(_) = file.write_all(&file_content) {
-                            let error_page = get_error_page(500, error_pages_path);
-                            let mut response =
-                                HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError, false);
-                            response.set_body(&error_page);
-                            return response;
-                        }
-                        println!("File written successfully");
-                    }
-                    Err(e) => {
-                        eprintln!("Failed to create file: {}", e);
+            if let Some(parent_dir) = requested_file.parent() {
+                if !parent_dir.exists() {
+                    if let Err(_) = fs::create_dir_all(parent_dir) {
                         let error_page = get_error_page(500, error_pages_path);
-                        let mut response =
-                            HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError, false);
+                        let mut response = HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError, false);
                         response.set_body(&error_page);
                         return response;
                     }
                 }
-            } else {
-                println!("No filename found in part headers or body");
             }
+
+            let file_content = extract_file_content(body_bytes);
+
+            if file_content.len() > client_body_size_limit {
+                // Vérifier la limite de taille de corps de requête
+                let error_page = get_error_page(413, error_pages_path);
+                let mut response = HttpResponse::new("HTTP/1.1", StatusCode::PayloadTooLarge, false);
+                response.set_body(&error_page);
+                return response;
+            }
+
+            match fs::File::create(&requested_file) {
+                Ok(mut file) => {
+                    if let Err(_) = file.write_all(&file_content) {
+                        let error_page = get_error_page(500, error_pages_path);
+                        let mut response = HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError, false);
+                        response.set_body(&error_page);
+                        return response;
+                    }
+                }
+                Err(e) => {
+                    eprintln!("Failed to create file: {}", e);
+                    let error_page = get_error_page(500, error_pages_path);
+                    let mut response = HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError, false);
+                    response.set_body(&error_page);
+                    return response;
+                }
+            }
+
+            let mut response = HttpResponse::new("HTTP/1.1", StatusCode::Ok, false);
+            response.set_body(
+                r#"
+                <html>
+                    <head>
+                        <title>Success</title>
+                    </head>
+                    <body>
+                        <p>File uploaded successfully. Redirecting...</p>
+                        <script type="text/javascript">
+                            setTimeout(function() {
+                                window.location.href = "/";
+                            }, 1000); // Redirection après 1 seconde
+                        </script>
+                    </body>
+                </html>
+                "#,
+            );
+            return response;
         }
-        let mut response = HttpResponse::new("HTTP/1.1", StatusCode::Ok, false);
-        response.set_body(
-            r#"
-            <html>
-                <head>
-                    <title>Success</title>
-                </head>
-                <body>
-                    <p>File uploaded successfully. Redirecting...</p>
-                    <script type="text/javascript">
-                        setTimeout(function() {
-                            window.location.href = "/";
-                        }, 1000); // Redirection après 2 secondes
-                    </script>
-                </body>
-            </html>
-            "#,
-        );
-        println!("Sending success response for multipart");
-        return response;
-    } else {
-        println!("No multipart data detected");
     }
 
-    // Handle non-multipart POST requests
     let filename = request
         .headers
         .get("file")
@@ -178,10 +131,10 @@ pub fn handle_post(
         return response;
     }
 
-    let requested_file = format!("{}/{}", root_directory, filename);
-    println!("Requested file: {}", requested_file);
+    let requested_file = PathBuf::from(root_directory).join(path).join(filename);
+    println!("Requested file: {}", requested_file.display());
 
-    if let Some(parent_dir) = Path::new(&requested_file).parent() {
+    if let Some(parent_dir) = requested_file.parent() {
         if !parent_dir.exists() {
             if let Err(_) = fs::create_dir_all(parent_dir) {
                 let error_page = get_error_page(500, error_pages_path);
@@ -195,17 +148,17 @@ pub fn handle_post(
     match fs::File::create(&requested_file) {
         Ok(mut file) => {
             if let Some(body) = &request.body {
-                if body.len() > client_body_size_limit {
+                let body_bytes = body.as_bytes(); // Convertir en &[u8]
+                if body_bytes.len() > client_body_size_limit {
                     // Vérifier la limite de taille de corps de requête
                     let error_page = get_error_page(413, error_pages_path);
                     let mut response = HttpResponse::new("HTTP/1.1", StatusCode::PayloadTooLarge, false);
                     response.set_body(&error_page);
                     return response;
                 }
-                if let Err(_) = file.write_all(body.as_bytes()) {
+                if let Err(_) = file.write_all(body_bytes) {
                     let error_page = get_error_page(500, error_pages_path);
-                    let mut response =
-                        HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError, false);
+                    let mut response = HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError, false);
                     response.set_body(&error_page);
                     return response;
                 }
@@ -228,13 +181,12 @@ pub fn handle_post(
                         <script type="text/javascript">
                             setTimeout(function() {
                                 window.location.href = "/";
-                            }, 500); // Redirection après 2 secondes
+                            }, 500); // Redirection après 0.5 seconde
                         </script>
                     </body>
                 </html>
                 "#,
             );
-            println!("Sending success response for non-multipart");
             return response;
         }
         Err(e) => {
@@ -245,11 +197,6 @@ pub fn handle_post(
             return response;
         }
     }
-
-    let error_page = get_error_page(400, error_pages_path);
-    let mut response = HttpResponse::new("HTTP/1.1", StatusCode::BadRequest, false);
-    response.set_body(&error_page);
-    response
 }
 
 fn extract_filename(content_disposition: &str) -> Option<String> {

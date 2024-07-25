@@ -180,7 +180,7 @@ impl Server {
         let host_port = request
             .headers
             .get("Host")
-            .unwrap_or(&String::from("127.0.0.1:8080"))
+            .unwrap_or(&String::from("127.54.0.1:8080"))
             .to_string();
         let host = host_port
             .split(':')
