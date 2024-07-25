@@ -8,7 +8,7 @@ mod utils;
 
 use crate::config::{load_config, ServerConfig};
 use crate::server::Server;
-use std::collections::HashMap;
+use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread;
@@ -16,43 +16,50 @@ use std::thread;
 fn main() {
     match load_config("server_config.yaml") {
         Ok(config) => {
-            // println!("Config loaded successfully: {:#?}", config);
+            // Afficher le contenu de la configuration pour le débogage
+            println!("Configuration chargée : {:#?}", config);
+
+            // Initialisation des répertoires
+            if let Err(err) = init_dir(&config) {
+                eprintln!("Erreur lors de l'initialisation des répertoires : {}", err);
+                return;
+            }
 
             let mut vec_host = Vec::new();
-            let mut root_directories = HashMap::new();
-
-            for server in &config.servers {
-                for port in &server.ports {
-                    let host_port = (server.host.clone(), *port);
-                    let directory = server.directories.get(port).unwrap_or_else(|| {
-                        panic!("Root directory not found for port {}", port);
-                    });
-                    root_directories.insert(host_port, directory.clone());
-                    vec_host.push(format!("{}:{}", server.host, port));
+            let new_config = config.clone();
+            for server in new_config.servers {
+                let is_overflow_port: bool = server.ports.iter().any(|p| *p < 1 || *p > 65535);
+                let mut seen_ports: HashSet<String> = HashSet::new();
+                let mut duplicate_ports: Vec<String> = Vec::new();
+                for port in server.ports.clone() {
+                    let host_port = format!("{}:{}", server.host, port);
+                    if !seen_ports.insert(port.to_string()) {
+                        duplicate_ports.push(port.to_string());
+                    }
+                    if duplicate_ports.is_empty() && !is_overflow_port {
+                        vec_host.push(host_port.clone());
+                    } else {
+                        vec_host.pop();
+                        break;
+                    }
+                }
+                if !duplicate_ports.is_empty() {
+                    // Logique pour les ports dupliqués
                 }
             }
 
-            println!("Root directories:");
-            for (host_port, directory) in &root_directories {
-                println!(
-                    "Host: {}, Port: {}, Directory: {}",
-                    host_port.0, host_port.1, directory
-                );
-            }
-
             let vec_host_str: Vec<&str> = vec_host.iter().map(|h| h.as_str()).collect();
-
             let running = Arc::new(AtomicBool::new(true));
-            let server = Server::new(vec_host_str, config); // Passer la configuration ici
+            let server = Server::new(vec_host_str, config);
 
             let running1 = Arc::clone(&running);
 
             let handle = thread::spawn(move || {
                 println!(
-                    "Serveur 1 démarré sur {:?}",
+                    "Serveur démarré sur {:?}",
                     server.listeners[0].listener.local_addr().unwrap()
                 );
-                server.start(running1); // Passer uniquement `running1`
+                server.start(running1);
             });
 
             println!("Appuyez sur Entrée pour arrêter les serveurs");
@@ -61,10 +68,16 @@ fn main() {
 
             running.store(false, Ordering::SeqCst);
 
-            handle.join().expect("Le thread du serveur 1 a paniqué");
+            handle.join().expect("Le thread du serveur a paniqué");
 
             println!("Les serveurs ont été arrêtés");
         }
         Err(e) => eprintln!("Failed to load config: {}", e),
     }
+}
+
+// Assurez-vous que cette fonction est définie quelque part dans votre code
+fn init_dir(config: &ServerConfig) -> Result<(), std::io::Error> {
+    // Logique d'initialisation des répertoires
+    Ok(())
 }

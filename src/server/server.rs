@@ -11,6 +11,8 @@ use std::os::unix::io::{AsRawFd, RawFd};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
+use std::fs;
+use std::path::Path;
 
 const MAX_EVENTS: usize = 1024;
 const TIMEOUT: i32 = 1000;
@@ -40,6 +42,12 @@ impl Server {
     }
 
     pub fn start(&self, running: Arc<AtomicBool>) {
+        // Créer les chemins au démarrage du serveur
+        if let Err(e) = self.create_paths() {
+            eprintln!("Erreur lors de la création des chemins : {:?}", e);
+            return;
+        }
+
         for listener in &self.listeners {
             listener.register();
         }
@@ -85,6 +93,42 @@ impl Server {
             }
         }
         println!("Serveur arrêté.");
+    }
+
+    fn create_paths(&self) -> Result<(), std::io::Error> {
+        for server in &self.config.servers {
+            let root_dir = Path::new(&server.root_directory);
+            
+            // Créer le répertoire racine s'il n'existe pas
+            fs::create_dir_all(root_dir)?;
+            
+            for route in &server.routes {
+                // Créer le chemin spécifié dans la route
+                let path = root_dir.join(route.path.trim_start_matches('/'));
+                if route.path.ends_with('/') {
+                    fs::create_dir_all(&path)?;
+                } else {
+                    if let Some(parent) = path.parent() {
+                        fs::create_dir_all(parent)?;
+                    }
+                    if !path.exists() {
+                        fs::File::create(&path)?;
+                    }
+                }
+
+                // Créer le fichier par défaut dans le répertoire racine
+                if let Some(default_file) = &route.default_file {
+                    if !default_file.is_empty() {
+                        let default_file_path = root_dir.join(default_file);
+                        if !default_file_path.exists() {
+                            println!("Création du fichier par défaut : {:?}", default_file_path);
+                            fs::File::create(default_file_path)?;
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 
     pub fn handle_client(&self, stream: &mut TcpStream) -> Result<(), Box<dyn Error>> {
@@ -154,34 +198,28 @@ impl Server {
             .config
             .servers
             .iter()
-            .find(|server| server.host == host && server.ports.contains(&port));
+            .find(|server| server.host == host && server.ports.contains(&(port as u64)));
 
         if let Some(server) = server_config {
-            let root_directory = server.directories.get(&port).map(|dir| dir.clone());
-            if let Some(directory) = root_directory {
-                match request.method.as_str() {
-                    "GET" => {
-                        let response = handle_get(request, directory.as_str(), "errors");
-                        self.send_response(stream, &response)?;
-                    }
-                    "POST" => {
-                        let response = handle_post(request, directory.as_str(), "errors", server.client_body_size_limit);
-                        self.send_response(stream, &response)?;
-                    }
-                    "DELETE" => {
-                        let response = handle_delete(request, directory.as_str(), "errors");
-                        self.send_response(stream, &response)?;
-                    }
-                    _ => {
-                        let mut response = HttpResponse::new("HTTP/1.1", StatusCode::MethodNotAllowed, false);
-                        response.set_body("Méthode non autorisée");
-                        self.send_response(stream, &response)?;
-                    }
+            let root_directory = &server.root_directory;
+            match request.method.as_str() {
+                "GET" => {
+                    let response = handle_get(request, root_directory, "errors");
+                    self.send_response(stream, &response)?;
                 }
-            } else {
-                let mut response = HttpResponse::new("HTTP/1.1", StatusCode::NotFound, false);
-                response.set_body("Répertoire racine non trouvé pour l'hôte et le port donnés");
-                self.send_response(stream, &response)?;
+                "POST" => {
+                    let response = handle_post(request, root_directory, "errors", server.client_body_size_limit);
+                    self.send_response(stream, &response)?;
+                }
+                "DELETE" => {
+                    let response = handle_delete(request, root_directory, "errors");
+                    self.send_response(stream, &response)?;
+                }
+                _ => {
+                    let mut response = HttpResponse::new("HTTP/1.1", StatusCode::MethodNotAllowed, false);
+                    response.set_body("Méthode non autorisée");
+                    self.send_response(stream, &response)?;
+                }
             }
         } else {
             let mut response = HttpResponse::new("HTTP/1.1", StatusCode::NotFound, false);

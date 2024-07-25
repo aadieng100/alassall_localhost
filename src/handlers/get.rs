@@ -9,32 +9,36 @@ pub fn handle_get(
     root_directory: &str,
     error_pages_path: &str,
 ) -> HttpResponse {
-    let mut requested_file = PathBuf::from(root_directory);
-     println!("************************************* {:?}",requested_file);
-    if request.path == "/" {
-        // Renvoie l'interface HTML avec la liste des fichiers
-        let html = get_interface_html(root_directory);
+    let mut requested_path = PathBuf::from(root_directory);
+    requested_path.push(request.path.trim_start_matches('/'));
+
+    if requested_path.is_dir() {
+        // Si c'est un répertoire, générer l'interface HTML pour ce répertoire
+        let html = get_interface_html(requested_path.to_str().unwrap_or(root_directory), &request.path);
         let mut response = HttpResponse::new("HTTP/1.1", StatusCode::Ok, false);
         response.set_body(&html);
         response
-    } else {
-        requested_file.push(&request.path.trim_start_matches('/'));
-        println!("(((((((((((((((()))))))))))))))){:?}",requested_file);
-        match fs::read(&requested_file) {
+    } else if requested_path.is_file() {
+        // Si c'est un fichier, le lire et le renvoyer
+        match fs::read(&requested_path) {
             Ok(content) => {
-         
                 let content_str = String::from_utf8_lossy(&content);
                 let mut response = HttpResponse::new("HTTP/1.1", StatusCode::Ok, false);
                 response.set_body(content_str.as_ref());
                 response
             }
             Err(_) => {
-                println!("asddddddddddddddddddddddddddd");
-                let error_page = get_error_page(405, error_pages_path);
+                let error_page = get_error_page(404, error_pages_path);
                 let mut response = HttpResponse::new("HTTP/1.1", StatusCode::NotFound, false);
                 response.set_body(&error_page);
                 response
             }
         }
+    } else {
+        // Si le chemin n'existe pas, renvoyer une erreur 404
+        let error_page = get_error_page(404, error_pages_path);
+        let mut response = HttpResponse::new("HTTP/1.1", StatusCode::NotFound, false);
+        response.set_body(&error_page);
+        response
     }
 }
