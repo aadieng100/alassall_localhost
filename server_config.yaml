@@ -2,21 +2,51 @@ servers:
   - host: "127.0.0.1"
     ports:
       - 8080
-      - 8081
+      - 65000
     default_server_name: "default"
     error_pages:
       400: "/path/to/400.html"
       403: "/path/to/403.html"
-      404: "/path/to/404.html"
-      405: "/path/to/405.html"
+      404: "./errors/404.html"
+      405: "./errors/405.html"
       413: "/path/to/413.html"
       500: "/path/to/500.html"
     client_body_size_limit: 10485760 # 10MB
+    ext: ["php","py"]
+    routes:
+      - path: "/"
+        methods: ["GET"]
+        root_directory: "127_0_0_1/"
+        default_file: "index.html"
+        directory_listing: true
+        redirection: "/new_location"
+        cgi:
+          extension: ".php"
+          executable: "/usr/bin/php-cgi"
+      - path: "path02/"
+        methods: ["GET", "DELETE"]
+        root_directory: "127_0_0_1/"
+        default_file: ""
+        directory_listing: true
+        redirection: ""
+        cgi:
+          extension: ".php"
+          executable: "/usr/bin/php-cgi"
+      - path: "/path0.py"
+        methods: ["GET", "DELETE"]
+        root_directory: "127_0_0_1/"
+        default_file: ""
+        directory_listing: true
+        redirection: ""
+        cgi:
+          extension: ".php"
+          executable: "/usr/bin/php-cgi"
+      
+     
 
   - host: "127.0.0.2"
     ports:
-      - 8088
-      - 8089
+      - 8080
     default_server_name: "default"
     error_pages:
       400: "/path/to/400.html"
@@ -26,14 +56,24 @@ servers:
       413: "/path/to/413.html"
       500: "/path/to/500.html"
     client_body_size_limit: 10485760 # 10MB
-
-routes:
-  - path: "/test"
-    methods: ["GET", "POST", "DELETE"]
-    root_directory: "/home/secke/Desktop"
-    default_file: "index.html"
-    directory_listing: true
-    redirection: "/new_location"
-    cgi:
-      extension: ["php", "py", "html"]
-      executable: "/usr/bin/php-cgi"
+    ext: ["html"]
+    routes:
+      - path: "/"
+        methods: ["GET"]
+        root_directory: "127_0_0_2/"
+        default_file: "index.html"
+        directory_listing: true
+        redirection: "/new_location"
+        cgi:
+          extension: ".php"
+          executable: "/usr/bin/php-cgi"
+      - path: "/.hollo/"
+        methods: ["GET"]
+        root_directory: "127_0_0_2/"
+        default_file: "index.html"
+        directory_listing: true
+        redirection: "/new_location"
+        cgi:
+          extension: ".php"
+          executable: "/usr/bin/php-cgi"
+          

@@ -1,22 +1,24 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct ServerConfig {
     pub servers: Vec<Server>,
-    pub routes: Vec<Route>,
+    // pub routes: Vec<Route>,
 }
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct Server {
     pub host: String,
-    pub ports: Vec<u16>,
+    pub ports: Vec<u64>,
     pub default_server_name: String,
     pub error_pages: std::collections::HashMap<u16, String>,
     pub client_body_size_limit: usize,
+    pub ext: Vec<String>,
+    pub routes: Vec<Route>,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct Route {
     pub path: String,
     pub methods: Vec<String>,
@@ -27,9 +29,9 @@ pub struct Route {
     pub cgi: Option<CGI>,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct CGI {
-    pub extension: Vec<String>,
+    pub extension: String,
     pub executable: String,
 }
 
@@ -37,7 +39,7 @@ pub fn load_config(filename: &str) -> Result<ServerConfig, Box<dyn std::error::E
     // println!("OK..................");
 
     let content = fs::read_to_string(filename)?;
-    // println!("OK:  {:?}", content);
     let config: ServerConfig = serde_yaml::from_str(&content)?;
+    // println!("THE CONFIG CONTENT:  {:#?}", config.servers[0]);
     Ok(config)
 }

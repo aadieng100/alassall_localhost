@@ -6,7 +6,10 @@ use std::{
     process::Command,
 };
 
-use crate::{http::{HttpResponse, StatusCode}, server::get_ip_adress};
+use crate::{
+    http::{HttpResponse, StatusCode},
+    server::get_ip_adress,
+};
 
 pub fn serve_static(file_path: &str, stream: &mut TcpStream, session_id: String) {
     if !Path::new(file_path).exists() {
@@ -47,7 +50,7 @@ pub fn serve_static(file_path: &str, stream: &mut TcpStream, session_id: String)
     }
 }
 
-fn execute_php(file_path: &str, stream: &mut TcpStream) {
+fn execute_php(file_path: &str, stream: &mut TcpStream) -> io::Result<()> {
     let output = Command::new("php")
         .arg(file_path)
         .output()
@@ -58,16 +61,17 @@ fn execute_php(file_path: &str, stream: &mut TcpStream) {
             output.stdout.len()
         );
         stream.write(response.as_bytes()).unwrap();
-        stream.write(&output.stdout).unwrap();
+        stream.write(&output.stdout)?;
     } else {
         eprintln!(
             "Erreur dans l'exécution de PHP : {}",
             String::from_utf8_lossy(&output.stderr)
         );
-        serve_500(stream);
+        serve_500(stream); // Serve 500 error if PHP execution fails
     }
+    Ok(())
 }
-fn execute_python(file_path: &str, stream: &mut TcpStream) {
+fn execute_python(file_path: &str, stream: &mut TcpStream) -> io::Result<()> {
     let output = Command::new("python3")
         .arg(file_path)
         .output()
@@ -78,7 +82,7 @@ fn execute_python(file_path: &str, stream: &mut TcpStream) {
             output.stdout.len()
         );
         stream.write(response.as_bytes()).unwrap();
-        stream.write(&output.stdout).unwrap();
+        stream.write(&output.stdout)?;
     } else {
         eprintln!(
             "Erreur dans l'exécution de Python : {}",
@@ -86,6 +90,7 @@ fn execute_python(file_path: &str, stream: &mut TcpStream) {
         );
         serve_500(stream); // Serve 500 error if Python execution fails
     }
+    Ok(())
 }
 
 pub fn serve_404(stream: &mut TcpStream) {
@@ -107,19 +112,34 @@ pub fn serve_500(stream: &mut TcpStream) {
     stream.write(response.as_bytes()).unwrap();
 }
 
+pub fn serve_405(stream: &mut TcpStream, error_path: Option<&String>) {
+    // let response = "HTTP/1.1 405 METHOD NOT ALLOWED\r\n\r\n405 METHOD NOT ALLOWED";
+    // stream.write(response.as_bytes()).unwrap();
+    let status_line = "HTTP/1.1 405 METHOD NOT ALLOWED";
+    let mut contents = String::new();
+    if error_path.is_some() {
+        contents = fs::read_to_string(error_path.unwrap()).unwrap();
+    }
+    let length = contents.len();
+
+    let response = format!("{status_line}\r\nContent-Length: {length}\r\n\r\n{contents}");
+
+    stream.write_all(response.as_bytes()).unwrap();
+}
+
 pub fn list_files(dir_path: &str, stream: &mut TcpStream) -> io::Result<()> {
-    let ip_addr = match get_ip_adress(stream) {
-        Ok(ip) => ip,
-        Err(err) => {
-            eprintln!("Erreur lors de la récupération de l'adresse : {}", err);
-            return Err(err);
-        }
-    };
-    let new_dir = &format!("./www/{}{}",ip_addr.replace(".", "_"),dir_path);
-    let path = Path::new(new_dir);
-   
+    // let ip_addr = match get_ip_adress(stream) {
+    //     Ok(ip) => ip,
+    //     Err(err) => {
+    //         eprintln!("Erreur lors de la récupération de l'adresse : {}", err);
+    //         return Err(err);
+    //     }
+    // };
+    // let new_dir = &format!("./www/{}{}",ip_addr.replace(".", "_"),dir_path);
+    let path = Path::new(dir_path);
+
     if path.exists() && path.is_dir() {
-        let mut entries = fs::read_dir(new_dir)?
+        let mut entries = fs::read_dir(dir_path)?
             .map(|res| res.map(|e| e.path()))
             .collect::<Result<Vec<_>, io::Error>>()?;
         entries.sort();
@@ -134,7 +154,7 @@ pub fn list_files(dir_path: &str, stream: &mut TcpStream) -> io::Result<()> {
                 content.push_str(name.to_str().unwrap());
                 if metadata.is_dir() {
                     content.push_str("/\">");
-                }else {
+                } else {
                     content.push_str("\">");
                 }
                 content.push_str(name.to_str().unwrap());

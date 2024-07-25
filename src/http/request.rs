@@ -12,6 +12,7 @@ pub struct HttpRequest {
     pub version: String,
     pub headers: HashMap<String, String>,
     pub body: Option<String>,
+    pub host: Option<String>, // Add the host field
 }
 
 impl HttpRequest {
@@ -45,6 +46,8 @@ impl HttpRequest {
 
         let body = lines.collect::<Vec<&str>>().join("\n");
         let body = if body.is_empty() { None } else { Some(body) };
+        // Extract the host from the headers
+        let host = headers.get("Host").cloned();
 
         Ok(HttpRequest {
             method,
@@ -52,6 +55,7 @@ impl HttpRequest {
             version,
             headers,
             body,
+            host,
         })
     }
 }
