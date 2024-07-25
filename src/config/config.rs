@@ -23,8 +23,6 @@ pub struct Route {
     pub methods: Vec<String>,
     pub root_directory: String,
     pub default_file: Option<String>,
-    pub directory_listing: bool,
-    pub redirection: Option<String>,
     pub cgi: Option<CGI>,
 }
 

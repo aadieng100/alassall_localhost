@@ -10,7 +10,10 @@
 extern crate httparse;
 extern crate libc;
 use crate::cgi::{execute_cgi, list_files, serve_400, serve_404, serve_405, serve_500, serve_static};
-use crate::http::{HttpRequest, HttpResponse, StatusCode};
+use crate::http;
+use crate::http::request::HttpRequest;
+use crate::http::response::HttpResponse;
+use crate::http::status::StatusCode;
 use crate::config::{ServerConfig};
 use crate::server::listener::Listener;
 
@@ -19,14 +22,14 @@ use crate::server::listener::Listener;
 
 
 use libc::{
-    epoll_create1, epoll_ctl, epoll_event, epoll_wait, EPOLLET, EPOLLIN, EPOLL_CTL_ADD,
-    EPOLL_CTL_DEL,
+    epoll_create1, epoll_ctl, epoll_event, epoll_wait, hostent, EPOLLET, EPOLLIN, EPOLL_CTL_ADD, EPOLL_CTL_DEL
 };
 use std::collections::HashMap;
 use std::io::{self, Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::os::fd::AsRawFd;
 use std::os::unix::io::RawFd;
+use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -123,7 +126,9 @@ fn handle_client(stream: &mut TcpStream, sessions: Arc<Mutex<HashMap<String, Has
             println!("Read {} bytes from client", size);
             let request_str = String::from_utf8_lossy(&buffer[..size]);
             if let Ok(request) = HttpRequest::parse(&request_str) {
-                let hosts: Vec<&str> = request.host.as_ref().unwrap().split(":").collect();
+                let request = Rc::new(request);
+                let req_host = Rc::clone(&request);
+                let hosts: Vec<&str> = req_host.host.as_ref().unwrap().split(":").collect();
                 println!("REQUEST DATA... AND CONFIG: {:?}, {:?}, {:?}, {:?}", request.method, hosts[0], request.path, config);
                 // CHECK THE PATH METHOD
                 let new_servers_config = config.clone();
@@ -162,11 +167,13 @@ fn handle_client(stream: &mut TcpStream, sessions: Arc<Mutex<HashMap<String, Has
                 
                 // println!("LES SESSIONS...: {:?}", sessions);
                 // Handle the request
-                if request.path == "/" {
-                    serve_static(&"./www/index.html", stream, session_id.clone());
+                let path = request.path.clone();
+                if path == "/" {
+                    
+                    serve_static(&"./www/index.html", stream, session_id.clone(),config.clone(), &hosts);
                 }
-                if request.path.ends_with('/') {
-                    list_files(&format!("{}", request.path), stream).unwrap();
+                if path.ends_with('/') {
+                    list_files(&format!("{}", path), stream,config.clone(), &hosts).unwrap();
                 } else {
                     let ip_addr = match get_ip_adress(stream) {
                         Ok(ip) => ip,
@@ -175,7 +182,7 @@ fn handle_client(stream: &mut TcpStream, sessions: Arc<Mutex<HashMap<String, Has
                             return Err(err);
                         }
                     };
-                    let file_path = &format!("./www/{}{}", ip_addr.replace(".", "_"),request.path);
+                    let file_path = &format!("./www/{}{}", ip_addr.replace(".", "_"),path.clone());
                     println!("{}",file_path);
                     if let Ok(metadata) = fs::metadata(file_path) {
                         if metadata.is_file() {
@@ -183,19 +190,20 @@ fn handle_client(stream: &mut TcpStream, sessions: Arc<Mutex<HashMap<String, Has
                             if file_path.starts_with("./cgi-bin/") {
                                 execute_cgi(file_path, stream);
                             } else {
-                                serve_static(file_path, stream, session_id.clone());
+                                serve_static(file_path, stream, session_id.clone(),config.clone(), &hosts);
                             }
                         } else {
                             // Si ce n'est pas un fichier (peut-être un répertoire), traiter en conséquence
-                            serve_404(stream);
+                            serve_404(stream,config.clone(), &hosts);
                         }
                     } else {
                         // Si le chemin n'existe pas, répondre avec une erreur 404
-                        serve_404(stream);
+                        serve_404(stream,config.clone(), &hosts);
+                        
                     }
                 }
             } else {
-                serve_400(stream);
+                serve_400(stream, config.clone());
             }
             println!("Flushing and shutting down stream");
             stream.flush()?;
