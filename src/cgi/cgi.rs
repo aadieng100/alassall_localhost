@@ -127,6 +127,13 @@ pub fn serve_405(stream: &mut TcpStream, error_path: Option<&String>) {
     stream.write_all(response.as_bytes()).unwrap();
 }
 
+pub fn serve_415(stream: &mut TcpStream) {
+    let mut response = HttpResponse::new("HTTP/1.1", StatusCode::UnsupportedMediaType);
+    response.set_body("Unsupported Media Type");
+    let response_str = response.to_string();
+    stream.write_all(response_str.as_bytes()).unwrap();
+}
+
 pub fn list_files(dir_path: &str, stream: &mut TcpStream) -> io::Result<()> {
     // let ip_addr = match get_ip_adress(stream) {
     //     Ok(ip) => ip,

@@ -10,9 +10,9 @@
 extern crate httparse;
 extern crate libc;
 use crate::cgi::{
-    execute_cgi, list_files, serve_400, serve_404, serve_405, serve_500, serve_static,
+    execute_cgi, list_files, serve_400, serve_404, serve_405, serve_415, serve_500, serve_static
 };
-use crate::config::ServerConfig;
+use crate::config::{valable_ext, ServerConfig};
 use crate::http::{HttpRequest, HttpResponse, StatusCode};
 use crate::server::listener::Listener;
 
@@ -195,7 +195,13 @@ fn handle_client(
                             if file_path.starts_with("./cgi-bin/") {
                                 execute_cgi(file_path, stream);
                             } else {
-                                serve_static(file_path, stream, session_id.clone());
+                                if valable_ext(config.servers.clone(), ip_addr, file_path){
+                                    serve_static(file_path, stream, session_id.clone());
+                                }else {
+                                    // Indique le code 415
+                                    serve_415(stream);
+                                    // println!("Fichier non pas pris en charge par le serveur.");
+                                }
                             }
                         } else {
                             // Si ce n'est pas un fichier (peut-être un répertoire), traiter en conséquence

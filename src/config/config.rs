@@ -43,3 +43,14 @@ pub fn load_config(filename: &str) -> Result<ServerConfig, Box<dyn std::error::E
     // println!("THE CONFIG CONTENT:  {:#?}", config.servers[0]);
     Ok(config)
 }
+
+pub fn valable_ext(servers: Vec<Server>, ip_addr: String, file_path: &str) -> bool {
+    let extension = file_path.split('.').last().unwrap_or("");
+
+    for s in servers {
+        if s.host == ip_addr && s.ext.contains(&format!("{}",extension)){
+            return true
+        }
+    }
+    false
+}

@@ -12,7 +12,7 @@ servers:
       413: "/path/to/413.html"
       500: "/path/to/500.html"
     client_body_size_limit: 10485760 # 10MB
-    ext: ["php","py"]
+    ext: []
     routes:
       - path: "/"
         methods: ["GET"]
@@ -56,7 +56,7 @@ servers:
       413: "/path/to/413.html"
       500: "/path/to/500.html"
     client_body_size_limit: 10485760 # 10MB
-    ext: ["html"]
+    ext: ["html", "txt"]
     routes:
       - path: "/"
         methods: ["GET"]
