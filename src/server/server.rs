@@ -9,21 +9,17 @@
 // - Amélioration de la gestion des erreurs
 extern crate httparse;
 extern crate libc;
-use crate::cgi::{execute_cgi, list_files, serve_400, serve_404, serve_405, serve_500, serve_static};
-use crate::http;
-use crate::http::request::HttpRequest;
-use crate::http::response::HttpResponse;
-use crate::http::status::StatusCode;
-use crate::config::{ServerConfig};
+use crate::cgi::{
+    execute_cgi, list_files, serve_400, serve_404, serve_405, serve_415, serve_500, serve_static
+};
+use crate::config::{valable_ext, ServerConfig};
+use crate::http::{HttpRequest, HttpResponse, StatusCode};
 use crate::server::listener::Listener;
-
-
-
-
 
 use libc::{
     epoll_create1, epoll_ctl, epoll_event, epoll_wait, hostent, EPOLLET, EPOLLIN, EPOLL_CTL_ADD, EPOLL_CTL_DEL
 };
+use rand::{distributions::Alphanumeric, Rng};
 use std::collections::HashMap;
 use std::io::{self, Read, Write};
 use std::net::{SocketAddr, TcpStream};
@@ -34,7 +30,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use std::{fs, thread};
-use rand::{distributions::Alphanumeric, Rng};
 
 const MAX_EVENTS: usize = 1024;
 const TIMEOUT: i32 = 1000; // Timeout de 1 seconde
@@ -59,16 +54,16 @@ impl Server {
         }
     }
     pub fn start(&mut self, running: Arc<AtomicBool>, config: &ServerConfig) {
-       // Remove None values from listeners
-       self.listeners.retain(|listener| listener.is_some());
+        // Remove None values from listeners
+        self.listeners.retain(|listener| listener.is_some());
 
-       // Register each valid listener
-       for listener in &self.listeners {
-           if let Some(listener) = listener {
-               listener.register();
-           }
-       }
-    //    println!("THE LISTENERS: {:#?}", self.listeners);
+        // Register each valid listener
+        for listener in &self.listeners {
+            if let Some(listener) = listener {
+                listener.register();
+            }
+        }
+        //    println!("THE LISTENERS: {:#?}", self.listeners);
         let mut events = vec![epoll_event { events: 0, u64: 0 }; MAX_EVENTS];
         while running.load(Ordering::SeqCst) {
             let num_events = unsafe {
@@ -81,11 +76,21 @@ impl Server {
             };
             for i in 0..num_events as usize {
                 let fd = events[i].u64 as RawFd;
-                if self.listeners.iter().any(|l| l.as_ref().unwrap().listener.as_raw_fd() == fd) {
-                    if let Some(listener) =
-                        self.listeners.iter().find(|l| l.as_ref().unwrap().listener.as_raw_fd() == fd)
+                if self
+                    .listeners
+                    .iter()
+                    .any(|l| l.as_ref().unwrap().listener.as_raw_fd() == fd)
+                {
+                    if let Some(listener) = self
+                        .listeners
+                        .iter()
+                        .find(|l| l.as_ref().unwrap().listener.as_raw_fd() == fd)
                     {
-                        if let Err(e) = listener.as_ref().unwrap().accept_connection(self.epoll_fd, &self.clients) {
+                        if let Err(e) = listener
+                            .as_ref()
+                            .unwrap()
+                            .accept_connection(self.epoll_fd, &self.clients)
+                        {
                             eprintln!("Erreur lors de l'acceptation de la connexion: {:?}", e);
                         }
                     }
@@ -111,7 +116,11 @@ impl Server {
         println!("Serveur arrêté.");
     }
 }
-fn handle_client(stream: &mut TcpStream, sessions: Arc<Mutex<HashMap<String, HashMap<String, String>>>>, config: &ServerConfig) -> Result<(), std::io::Error> {
+fn handle_client(
+    stream: &mut TcpStream,
+    sessions: Arc<Mutex<HashMap<String, HashMap<String, String>>>>,
+    config: &ServerConfig,
+) -> Result<(), std::io::Error> {
     println!("Handling client connection");
     let mut buffer = [0; 1024];
     match stream.read(&mut buffer) {
@@ -126,17 +135,15 @@ fn handle_client(stream: &mut TcpStream, sessions: Arc<Mutex<HashMap<String, Has
             println!("Read {} bytes from client", size);
             let request_str = String::from_utf8_lossy(&buffer[..size]);
             if let Ok(request) = HttpRequest::parse(&request_str) {
-                let request = Rc::new(request);
-                let req_host = Rc::clone(&request);
-                let hosts: Vec<&str> = req_host.host.as_ref().unwrap().split(":").collect();
-                println!("REQUEST DATA... AND CONFIG: {:?}, {:?}, {:?}, {:?}", request.method, hosts[0], request.path, config);
+                let hosts: Vec<&str> = request.host.as_ref().unwrap().split(":").collect();
+                // println!("REQUEST DATA... AND CONFIG: {:?}, {:?}, {:?}, {:?}", request.method, hosts[0], request.path, config);
                 // CHECK THE PATH METHOD
                 let new_servers_config = config.clone();
-                for serv in new_servers_config.servers{
+                for serv in new_servers_config.servers {
                     if hosts[0] == serv.host {
                         for r in serv.routes {
                             if request.path.trim_matches('/') == r.path.trim_matches('/') {
-                                if !r.methods.contains(&request.method){
+                                if !r.methods.contains(&request.method) {
                                     // println!("OK THE METHOD IS ALLOWED.......")
                                     let err_path = serv.error_pages.get(&405);
                                     serve_405(stream, err_path);
@@ -149,48 +156,52 @@ fn handle_client(stream: &mut TcpStream, sessions: Arc<Mutex<HashMap<String, Has
                 let cookies = parse_cookies(&request.headers);
                 let session_id = if let Some(session_id) = cookies.get("session_id") {
                     session_id.clone()
-
                 } else {
                     let new_session_id = generate_session_id();
                     let mut sessions = sessions.lock().unwrap();
                     sessions.insert(new_session_id.clone(), HashMap::new());
                     new_session_id
                 };
-                
+
                 // Add session cookie to response
                 // let set_cookie_header = format!("Set-Cookie: session_id={}; Path=/; HttpOnly", session_id);
-                
+
                 // Use the session_id to get or create session data
                 let mut sessions = sessions.lock().unwrap();
-                let session = sessions.entry(session_id.clone()).or_insert_with(HashMap::new);
+                let session = sessions
+                    .entry(session_id.clone())
+                    .or_insert_with(HashMap::new);
                 // Now you can use the `session` HashMap to store/retrieve session-specific data
-                
+
                 // println!("LES SESSIONS...: {:?}", sessions);
                 // Handle the request
-                let path = request.path.clone();
-                if path == "/" {
-                    
+
+                let ip_addr = match get_ip_adress(stream) {
+                    Ok(ip) => ip,
+                    Err(err) => {
+                        eprintln!("Erreur lors de la récupération de l'adresse : {}", err);
+                        return Err(err);
+                    }
+                };
+                let file_path = &format!("./www/{}{}", ip_addr.replace(".", "_"), request.path);
+                if request.path == "/" {
                     serve_static(&"./www/index.html", stream, session_id.clone(),config.clone(), &hosts);
-                }
-                if path.ends_with('/') {
-                    list_files(&format!("{}", path), stream,config.clone(), &hosts).unwrap();
+                } else if request.path.ends_with('/') {
+                    list_files(file_path, stream, config.clone(), &hosts).unwrap();
                 } else {
-                    let ip_addr = match get_ip_adress(stream) {
-                        Ok(ip) => ip,
-                        Err(err) => {
-                            eprintln!("Erreur lors de la récupération de l'adresse : {}", err);
-                            return Err(err);
-                        }
-                    };
-                    let file_path = &format!("./www/{}{}", ip_addr.replace(".", "_"),path.clone());
-                    println!("{}",file_path);
                     if let Ok(metadata) = fs::metadata(file_path) {
                         if metadata.is_file() {
                             // Si c'est un fichier, exécuter le CGI si nécessaire
                             if file_path.starts_with("./cgi-bin/") {
                                 execute_cgi(file_path, stream);
                             } else {
-                                serve_static(file_path, stream, session_id.clone(),config.clone(), &hosts);
+                                if valable_ext(config.servers.clone(), ip_addr, file_path){
+                                    serve_static(file_path, stream, session_id.clone(), config.clone(), &hosts);
+                                }else {
+                                    // Indique le code 415
+                                    serve_415(stream);
+                                    // println!("Fichier non pas pris en charge par le serveur.");
+                                }
                             }
                         } else {
                             // Si ce n'est pas un fichier (peut-être un répertoire), traiter en conséquence
@@ -296,7 +307,10 @@ pub fn handle_request(store: &SessionStore, headers: &HashMap<String, String>) -
     set_cookie("session_id", &session_id, "/", 3600)
 }
 
-pub fn handle_authenticated_request(store: &SessionStore, headers: &HashMap<String, String>) -> String {
+pub fn handle_authenticated_request(
+    store: &SessionStore,
+    headers: &HashMap<String, String>,
+) -> String {
     let cookies = parse_cookies(headers);
     if let Some(session_id) = cookies.get("session_id") {
         if let Some(session) = get_session(store, session_id) {

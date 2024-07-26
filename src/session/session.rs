@@ -4,8 +4,6 @@ use std::sync::{Arc, Mutex};
 
 use crate::cookie::{parse_cookies, set_cookie};
 
-
-
 type SessionStore = Arc<Mutex<HashMap<String, HashMap<String, String>>>>;
 
 pub fn generate_session_id() -> String {
@@ -46,7 +44,10 @@ pub fn handle_request(store: &SessionStore, headers: &HashMap<String, String>) -
     set_cookie("session_id", &session_id, "/", 3600)
 }
 
-pub fn handle_authenticated_request(store: &SessionStore, headers: &HashMap<String, String>) -> String {
+pub fn handle_authenticated_request(
+    store: &SessionStore,
+    headers: &HashMap<String, String>,
+) -> String {
     let cookies = parse_cookies(headers);
     if let Some(session_id) = cookies.get("session_id") {
         if let Some(session) = get_session(store, session_id) {

@@ -12,7 +12,7 @@ pub struct HttpRequest {
     pub version: String,
     pub headers: HashMap<String, String>,
     pub body: Option<String>,
-    pub host: Option<String>,  // Add the host field
+    pub host: Option<String>, // Add the host field
 }
 
 impl HttpRequest {
