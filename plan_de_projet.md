@@ -81,7 +81,7 @@
 - **Responsable** : Membre 1
 - **Tâches** :
   - Créer une structure pour représenter la configuration du serveur.
-  - Lire et parser un fichier de configuration au format TOML.
+  - Lire et parser un fichier de configuration au format YAML.
 
 ## Étape 8 : Gestion des Erreurs
 

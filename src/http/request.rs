@@ -1,6 +1,5 @@
-use std::collections::HashMap;
-
-#[derive(Debug)]
+use std::{clone, collections::HashMap};
+#[derive(Debug, Clone)]
 pub struct HttpRequest {
     pub method: String,
     pub path: String,
@@ -9,9 +8,10 @@ pub struct HttpRequest {
     pub body: Option<String>,
     pub multipart_data: Option<Vec<MultipartPart>>,
     pub is_chunked: bool,
+    pub host: Option<String>, 
 }
 
-#[derive(Debug)]
+#[derive(Debug,Clone)]
 pub struct MultipartPart {
     pub headers: HashMap<String, String>,
     pub body: Vec<u8>,
@@ -77,13 +77,14 @@ impl HttpRequest {
                 println!("Multipart data parsed: {:?}", multipart_data);
             }
         }
-
+        let host = headers.get("Host").cloned();
         Ok(HttpRequest {
             method,
             path,
             version,
             headers,
             body,
+            host,
             multipart_data,
             is_chunked,
         })

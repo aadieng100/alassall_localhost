@@ -7,6 +7,7 @@ pub enum StatusCode {
     MethodNotAllowed = 405,
     PayloadTooLarge = 413,
     InternalServerError = 500,
+    UnsupportedMediaType = 415,
 }
 
 impl StatusCode {
@@ -19,6 +20,7 @@ impl StatusCode {
             StatusCode::MethodNotAllowed => "Method Not Allowed",
             StatusCode::PayloadTooLarge => "Payload Too Large",
             StatusCode::InternalServerError => "Internal Server Error",
+            StatusCode::UnsupportedMediaType => "Unsupported Media Type"
         }
     }
 
@@ -35,6 +37,7 @@ impl StatusCode {
             405 => Some(StatusCode::MethodNotAllowed),
             413 => Some(StatusCode::PayloadTooLarge),
             500 => Some(StatusCode::InternalServerError),
+            415 => Some(Self::UnsupportedMediaType),
             _ => None,
         }
     }
