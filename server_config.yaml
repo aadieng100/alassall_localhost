@@ -12,7 +12,7 @@ servers:
       413: "/path/to/413.html"
       500: "/path/to/500.html"
     client_body_size_limit: 10485760 # 10MB
-    ext: []
+    ext: ["py"]
     routes:
       - path: "/"
         methods: ["GET"]
@@ -20,27 +20,21 @@ servers:
         default_file: "index.html"
         directory_listing: true
         redirection: "/new_location"
-        cgi:
-          extension: ".php"
-          executable: "/usr/bin/php-cgi"
+        
       - path: "path02/"
         methods: ["GET", "DELETE"]
         root_directory: "127_0_0_1/"
         default_file: ""
         directory_listing: true
         redirection: ""
-        cgi:
-          extension: ".php"
-          executable: "/usr/bin/php-cgi"
+        
       - path: "/path0.py"
         methods: ["GET", "DELETE"]
         root_directory: "127_0_0_1/"
         default_file: ""
         directory_listing: true
         redirection: ""
-        cgi:
-          extension: ".php"
-          executable: "/usr/bin/php-cgi"
+        
       
      
 
@@ -56,7 +50,7 @@ servers:
       413: "/path/to/413.html"
       500: "/path/to/500.html"
     client_body_size_limit: 10485760 # 10MB
-    ext: ["html", "txt"]
+    ext: ["html"]
     routes:
       - path: "/"
         methods: ["GET"]
@@ -64,16 +58,11 @@ servers:
         default_file: "index.html"
         directory_listing: true
         redirection: "/new_location"
-        cgi:
-          extension: ".php"
-          executable: "/usr/bin/php-cgi"
+       
       - path: "/.hollo/"
         methods: ["GET"]
         root_directory: "127_0_0_2/"
         default_file: "index.html"
         directory_listing: true
         redirection: "/new_location"
-        cgi:
-          extension: ".php"
-          executable: "/usr/bin/php-cgi"
           

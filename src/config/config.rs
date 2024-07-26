@@ -26,14 +26,8 @@ pub struct Route {
     pub default_file: Option<String>,
     pub directory_listing: bool,
     pub redirection: Option<String>,
-    pub cgi: Option<CGI>,
 }
 
-#[derive(Debug, Deserialize, Serialize, Clone)]
-pub struct CGI {
-    pub extension: String,
-    pub executable: String,
-}
 
 pub fn load_config(filename: &str) -> Result<ServerConfig, Box<dyn std::error::Error>> {
     // println!("OK..................");
