@@ -5,6 +5,7 @@ servers:
       - 8081
     default_server_name: "default"
     root_directory: "sites/127.0.0.1"
+    global_default_files: ["index.html","alou"]
     error_pages:
       400: "errors/400.html"
       403: "errors/403.html"
@@ -17,28 +18,26 @@ servers:
       - path: "/"
         methods: ["GET"]
         root_directory: "sites/127.0.0.1"
-        default_file: "index.html"
+        default_files: ["index.html", "home.html"]
         cgi:
           extension: ".php"
           executable: "/usr/bin/php-cgi"
       - path: "test.html"
         methods: ["GET", "DELETE"]
         root_directory: "sites/127.0.0.1"
-        default_file: ""
         cgi:
           extension: ".php"
           executable: "/usr/bin/php-cgi"
       - path: "/dossier_1/"
         methods: ["GET", "DELETE"]
         root_directory: "sites/127.0.0.1"
-        default_file: ""
+        default_files: []
         cgi:
           extension: ".php"
           executable: "/usr/bin/php-cgi"
       - path: "/dossier_2/sous_dossier_1/"
         methods: ["GET", "DELETE"]
         root_directory: "sites/127.0.0.1"
-        default_file: ""
         cgi:
           extension: ".php"
           executable: "/usr/bin/php-cgi"
@@ -48,6 +47,7 @@ servers:
       - 8080
     default_server_name: "default"
     root_directory: "sites/127.0.0.2"
+    global_default_files: ["index.html", "index.php", "default.html"]
     error_pages:
       400: "errors/400.html"
       403: "errors/403.html"
@@ -60,14 +60,14 @@ servers:
       - path: "/"
         methods: ["GET"]
         root_directory: "sites/127.0.0.2"
-        default_file: "index.html"
+        default_files: ["index.html", "home.html"]
         cgi:
           extension: ".php"
           executable: "/usr/bin/php-cgi"
       - path: "/.hollo/"
         methods: ["GET"]
         root_directory: "sites/127.0.0.2"
-        default_file: "index.html"
+        default_files: ["index.html", "welcome.html"]
         cgi:
           extension: ".php"
           executable: "/usr/bin/php-cgi"

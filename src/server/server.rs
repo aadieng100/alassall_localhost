@@ -102,6 +102,15 @@ impl Server {
             // Créer le répertoire racine s'il n'existe pas
             fs::create_dir_all(root_dir)?;
             
+            // Créer les global_default_files dans le répertoire racine
+            for file in &server.global_default_files {
+                let file_path = root_dir.join(file);
+                if !file_path.exists() {
+                    println!("Création du fichier global par défaut : {:?}", file_path);
+                    fs::File::create(file_path)?;
+                }
+            }
+            
             for route in &server.routes {
                 // Créer le chemin spécifié dans la route
                 let path = root_dir.join(route.path.trim_start_matches('/'));
@@ -115,13 +124,13 @@ impl Server {
                         fs::File::create(&path)?;
                     }
                 }
-
-                // Créer le fichier par défaut dans le répertoire racine
-                if let Some(default_file) = &route.default_file {
-                    if !default_file.is_empty() {
-                        let default_file_path = root_dir.join(default_file);
+    
+                // Créer les fichiers par défaut pour cette route
+                if let Some(default_files) = &route.default_files {
+                    for file in default_files {
+                        let default_file_path = path.join(file);
                         if !default_file_path.exists() {
-                            println!("Création du fichier par défaut : {:?}", default_file_path);
+                            println!("Création du fichier par défaut pour la route : {:?}", default_file_path);
                             fs::File::create(default_file_path)?;
                         }
                     }
@@ -130,7 +139,6 @@ impl Server {
         }
         Ok(())
     }
-
     pub fn handle_client(&self, stream: &mut TcpStream) -> Result<(), Box<dyn Error>> {
         println!("Handling client connection");
         let mut buffer = Vec::new();
@@ -193,18 +201,19 @@ impl Server {
             .unwrap_or("8080")
             .parse::<u16>()
             .unwrap_or(8080);
-
+    
         let server_config = self
             .config
             .servers
             .iter()
             .find(|server| server.host == host && server.ports.contains(&(port as u64)));
-
+    
         if let Some(server) = server_config {
             let root_directory = &server.root_directory;
+            let global_default_file = server.global_default_files.first().map(String::as_str).unwrap_or("");
             match request.method.as_str() {
                 "GET" => {
-                    let response = handle_get(request, root_directory, "errors");
+                    let response = handle_get(request, root_directory, "errors", global_default_file);
                     self.send_response(stream, &response)?;
                 }
                 "POST" => {
@@ -226,10 +235,9 @@ impl Server {
             response.set_body("Serveur non trouvé pour l'hôte et le port donnés");
             self.send_response(stream, &response)?;
         }
-
+    
         Ok(())
     }
-
     fn send_response(
         &self,
         stream: &mut TcpStream,

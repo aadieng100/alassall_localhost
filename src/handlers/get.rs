@@ -8,12 +8,31 @@ pub fn handle_get(
     request: &HttpRequest,
     root_directory: &str,
     error_pages_path: &str,
+    global_default_file: &str,
 ) -> HttpResponse {
     let mut requested_path = PathBuf::from(root_directory);
     requested_path.push(request.path.trim_start_matches('/'));
 
     if requested_path.is_dir() {
-        // Si c'est un répertoire, générer l'interface HTML pour ce répertoire
+        // Si c'est un répertoire vide, afficher le fichier global par défaut
+        let dir_contents = fs::read_dir(&requested_path).unwrap_or(fs::read_dir(root_directory).unwrap());
+        if dir_contents.count() == 0 {
+            let global_default_path = PathBuf::from(root_directory).join(global_default_file);
+            if global_default_path.is_file() {
+                match fs::read(&global_default_path) {
+                    Ok(content) => {
+                        let content_str = String::from_utf8_lossy(&content);
+                        let mut response = HttpResponse::new("HTTP/1.1", StatusCode::Ok, false);
+                        response.set_body(content_str.as_ref());
+                        return response;
+                    }
+                    Err(_) => {
+                        // Si on ne peut pas lire le fichier global par défaut, on continue avec l'interface HTML
+                    }
+                }
+            }
+        }
+        // Sinon, générer l'interface HTML pour ce répertoire
         let html = get_interface_html(requested_path.to_str().unwrap_or(root_directory), &request.path);
         let mut response = HttpResponse::new("HTTP/1.1", StatusCode::Ok, false);
         response.set_body(&html);

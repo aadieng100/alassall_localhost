@@ -12,10 +12,11 @@ pub struct Server {
     pub host: String,
     pub ports: Vec<u64>,
     pub default_server_name: String,
+    pub root_directory: String,
+    pub global_default_files: Vec<String>,
     pub error_pages: std::collections::HashMap<u16, String>,
     pub client_body_size_limit: usize,
     pub routes: Vec<Route>,
-    pub root_directory: String,
 }
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
@@ -23,9 +24,9 @@ pub struct Route {
     pub path: String,
     pub methods: Vec<String>,
     pub root_directory: String,
-    pub default_file: Option<String>,
+    pub default_files: Option<Vec<String>>,
     pub cgi: Option<CGI>,
-}           
+}       
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct CGI {
