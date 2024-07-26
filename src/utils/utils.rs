@@ -23,7 +23,7 @@ pub fn init_dir(servers: &ServerConfig) -> Result<(), io::Error> {
             if server.routes.len() > 1 {
                 let _sub_dir = create_sub_dir(&root_dir, &sub_dir);
             }
-        }); 
+        });
         // println!("Dossier '{}' créé avec succès", directory);
     }
 
@@ -36,8 +36,12 @@ fn create_dir(directory: &str) -> io::Result<()> {
 }
 fn create_sub_dir(root_directory: &str, directory: &str) -> io::Result<()> {
     // println!("DIR/FILE TO CREATE: ./www/{}{}", root_directory, directory.trim_start_matches('/'));
-    match File::create(format!("./www/{}{}", root_directory, directory.trim_start_matches('/'))) {
-        Ok(_) =>println!("file created......"),
+    match File::create(format!(
+        "./www/{}{}",
+        root_directory,
+        directory.trim_start_matches('/')
+    )) {
+        Ok(_) => println!("file created......"),
         Err(_) => {
             fs::create_dir_all(format!("./www/{}{}", root_directory, directory))?;
             println!("directory created......");

@@ -19,4 +19,3 @@ pub fn set_cookie(name: &str, value: &str, path: &str, max_age: i64) -> String {
         name, value, path, max_age
     )
 }
-

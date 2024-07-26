@@ -197,19 +197,26 @@ pub fn serve_405(stream: &mut TcpStream, error_path: Option<&String>) {
     stream.write_all(response.as_bytes()).unwrap();
 }
 
-pub fn list_files(dir_path: &str, stream: &mut TcpStream,config: ServerConfig, hosts: &Vec<&str>) -> io::Result<()> {
-    let ip_addr = match get_ip_adress(stream) {
-        Ok(ip) => ip,
-        Err(err) => {
-            eprintln!("Erreur lors de la récupération de l'adresse : {}", err);
-            return Err(err);
-        }
-    };
-    let new_dir = &format!("./www/{}{}",ip_addr.replace(".", "_"),dir_path);
-    let path = Path::new(new_dir);
-   
+pub fn serve_415(stream: &mut TcpStream) {
+    let mut response = HttpResponse::new("HTTP/1.1", StatusCode::UnsupportedMediaType);
+    response.set_body("Unsupported Media Type");
+    let response_str = response.to_string();
+    stream.write_all(response_str.as_bytes()).unwrap();
+}
+
+pub fn list_files(dir_path: &str, stream: &mut TcpStream, config: ServerConfig, hosts: &Vec<&str>) -> io::Result<()> {
+    // let ip_addr = match get_ip_adress(stream) {
+    //     Ok(ip) => ip,
+    //     Err(err) => {
+    //         eprintln!("Erreur lors de la récupération de l'adresse : {}", err);
+    //         return Err(err);
+    //     }
+    // };
+    // let new_dir = &format!("./www/{}{}",ip_addr.replace(".", "_"),dir_path);
+    let path = Path::new(dir_path);
+
     if path.exists() && path.is_dir() {
-        let mut entries = fs::read_dir(new_dir)?
+        let mut entries = fs::read_dir(dir_path)?
             .map(|res| res.map(|e| e.path()))
             .collect::<Result<Vec<_>, io::Error>>()?;
         entries.sort();
@@ -224,7 +231,7 @@ pub fn list_files(dir_path: &str, stream: &mut TcpStream,config: ServerConfig, h
                 content.push_str(name.to_str().unwrap());
                 if metadata.is_dir() {
                     content.push_str("/\">");
-                }else {
+                } else {
                     content.push_str("\">");
                 }
                 content.push_str(name.to_str().unwrap());
