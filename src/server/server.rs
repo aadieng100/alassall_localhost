@@ -21,6 +21,7 @@ use libc::{
 };
 use rand::{distributions::Alphanumeric, Rng};
 use std::collections::HashMap;
+use std::fs::File;
 use std::io::{self, Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::os::fd::AsRawFd;
@@ -173,7 +174,13 @@ fn handle_client(
                     .or_insert_with(HashMap::new);
                 // Now you can use the `session` HashMap to store/retrieve session-specific data
 
-                // println!("LES SESSIONS...: {:?}", sessions);
+                println!("LES SESSIONS...: {:?}", sessions);
+                // Convert the sessions HashMap to JSON bytes
+                let bytes_sessions = serde_json::to_vec(&*sessions)?;
+
+                // Write the JSON bytes to a file
+                let mut file_sessions = File::create("./confidential.json")?;
+                file_sessions.write_all(&bytes_sessions)?;
                 // Handle the request
 
                 let ip_addr = match get_ip_adress(stream) {
