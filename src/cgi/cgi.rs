@@ -1,13 +1,12 @@
 use std::{
     fs,
     io::{self, Write},
-    net::{SocketAddr, TcpStream},
+    net:: TcpStream,
     path::Path,
-    process::Command, rc::Rc,
+    process::Command,
 };
 
-use crate::{config::ServerConfig, server::get_ip_adress};
-use crate::http::request::HttpRequest;
+use crate::config::ServerConfig;
 use crate::http::response::HttpResponse;
 use crate::http::status::StatusCode;
 // use crate::http::{HttpRequest, HttpResponse, StatusCode};
@@ -198,7 +197,7 @@ pub fn serve_405(stream: &mut TcpStream, error_path: Option<&String>) {
 }
 
 pub fn serve_415(stream: &mut TcpStream) {
-    let mut response = HttpResponse::new("HTTP/1.1", StatusCode::UnsupportedMediaType);
+    let mut response = HttpResponse::new("HTTP/1.1", StatusCode::UnsupportedMediaType,false);
     response.set_body("Unsupported Media Type");
     let response_str = response.to_string();
     stream.write_all(response_str.as_bytes()).unwrap();

@@ -2,7 +2,7 @@ use std::fs;
 use std::fs::File;
 use std::io;
 
-use localhost::config::ServerConfig;
+use crate::config::ServerConfig;
 
 pub fn init_dir(servers: &ServerConfig) -> Result<(), io::Error> {
     // delete_dir_contents()?;

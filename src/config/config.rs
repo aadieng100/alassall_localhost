@@ -4,7 +4,7 @@ use std::fs;
 #[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct ServerConfig {
     pub servers: Vec<Server>,
-    // pub routes: Vec<Route>,
+
 }
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
@@ -12,10 +12,12 @@ pub struct Server {
     pub host: String,
     pub ports: Vec<u64>,
     pub default_server_name: String,
+    pub root_directory: String,
+    pub global_default_files: Vec<String>,
     pub error_pages: std::collections::HashMap<u16, String>,
     pub client_body_size_limit: usize,
-    pub ext: Vec<String>,
     pub routes: Vec<Route>,
+    pub ext: Vec<String>,
 }
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
@@ -23,9 +25,15 @@ pub struct Route {
     pub path: String,
     pub methods: Vec<String>,
     pub root_directory: String,
-    pub default_file: Option<String>
-}
+    pub default_files: Option<Vec<String>>,
+    pub cgi: Option<CGI>,
+}       
 
+#[derive(Debug, Deserialize, Serialize, Clone)]
+pub struct CGI {
+    pub extension: String,
+    pub executable: String,
+}
 
 pub fn load_config(filename: &str) -> Result<ServerConfig, Box<dyn std::error::Error>> {
     // println!("OK..................");

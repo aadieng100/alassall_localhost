@@ -1,25 +1,20 @@
-// main.rs
-//
-// Ce fichier est le point d'entrée de l'application.
-// Il initialise et lance deux serveurs HTTP dans des threads séparés.
-//
-// Changements apportés :
-// - Ajout d'un AtomicBool partagé pour contrôler l'arrêt des serveurs
-// - Ajout de messages de log pour indiquer le démarrage des serveurs
-// - Implémentation d'une attente d'entrée utilisateur pour arrêter proprement les serveurs
-// - Passage du flag 'running' à la méthode start des serveurs
-
+mod config;
+mod errors;
+mod handlers;
 mod http;
+mod interface;
 mod server;
 mod utils;
+mod cgi;
 
 use crate::utils::init_dir;
+use crate::config::load_config;
+use crate::server::Server;
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread;
 
-use localhost::{cgi::*, config::*, server::Server};
 
 fn main() {
     let configs = match load_config("server_config.yaml") {
@@ -46,7 +41,6 @@ fn main() {
             if !seen_ports.insert(port.to_string()) {
                 duplicate_ports.push(port.to_string());
             }
-            // vec_host.push(host_port.clone());
 
             if duplicate_ports.is_empty() && !is_overflow_port {
                 vec_host.push(host_port.clone());
@@ -56,25 +50,18 @@ fn main() {
             }
         }
         if !duplicate_ports.is_empty() {
-            // println!("BAD SERVER: {:?} AND SEEN PORTS {:?}", server.clone(), duplicate_ports);
+            // Handle duplicate ports if necessary
         }
     }
-    let vec_host_str = vec_host.iter().map(|h| h.as_str()).collect();
-    // println!("THE GOODS SERVERS: {:?}", vec_host_str);
+    let vec_host_str: Vec<&str> = vec_host.iter().map(|h| h.as_str()).collect();
 
-    // FROM ALOU
     let running = Arc::new(AtomicBool::new(true));
+    let running1 = Arc::clone(&running);
 
-    let mut server = Server::new(vec_host_str);
-
-    let running1: Arc<AtomicBool> = Arc::clone(&running);
+    let mut server = Server::new(vec_host_str, &configs); // Pass a reference
 
     let handle = thread::spawn(move || {
-        // println!(
-        //     "Serveur 1 démarré sur http://{:?}",
-        //     server.listeners[0].listener.local_addr().unwrap()
-        // );
-        server.start(running1, &configs);
+        server.start(running1, &configs); // Use the reference here
     });
 
     println!("Appuyez sur Entrée pour arrêter les serveurs");
@@ -83,8 +70,7 @@ fn main() {
 
     running.store(false, Ordering::SeqCst);
 
-    handle.join().expect("Le thread du serveur 1 a paniqué");
+    handle.join().expect("Le thread du serveur a paniqué");
 
     println!("Les serveurs ont été arrêtés");
-    // END ALOU
 }
