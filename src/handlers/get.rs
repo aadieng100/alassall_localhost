@@ -1,20 +1,23 @@
 use crate::errors::error_pages::get_error_page;
 use crate::http::{HttpRequest, HttpResponse, StatusCode};
 use crate::interface::get_interface_html;
+use crate::cgi::execute_cgi;
 use std::fs;
 use std::path::PathBuf;
+use std::net::TcpStream;
 
 pub fn handle_get(
     request: &HttpRequest,
     root_directory: &str,
     error_pages_path: &str,
     global_default_file: &str,
+    stream: &mut TcpStream,
 ) -> HttpResponse {
     let mut requested_path = PathBuf::from(root_directory);
     requested_path.push(request.path.trim_start_matches('/'));
 
     if requested_path.is_dir() {
-        // Si c'est un répertoire vide, afficher le fichier global par défaut
+        // Gestion des répertoires
         let dir_contents = fs::read_dir(&requested_path).unwrap_or(fs::read_dir(root_directory).unwrap());
         if dir_contents.count() == 0 {
             let global_default_path = PathBuf::from(root_directory).join(global_default_file);
@@ -32,35 +35,40 @@ pub fn handle_get(
                 }
             }
         }
-        // Sinon, générer l'interface HTML pour ce répertoire
+        // Générer l'interface HTML pour ce répertoire
         let html = get_interface_html(requested_path.to_str().unwrap_or(root_directory), &request.path);
         let mut response = HttpResponse::new("HTTP/1.1", StatusCode::Ok, false);
         response.set_body(&html);
         response
     } else if requested_path.is_file() {
-        // Si c'est un fichier, le lire et le renvoyer
-        match fs::read(&requested_path) {
-            Ok(content) => {
-                let extension = requested_path.extension()
-                .map(|ext| ext.to_string_lossy().to_string())
-                .unwrap_or_else(|| String::new());
-                match extension.as_str() {
-                    "html" => println!("HTML FILE"),
-                    "py" => println!("PYTHON FILE"),
-                    "php" => println!("PHP FILE"),
-                    _ => println!("ANOTHER FILE"),
-                }
-                
-                let content_str = String::from_utf8_lossy(&content);
-                let mut response = HttpResponse::new("HTTP/1.1", StatusCode::Ok, false);
-                response.set_body(content_str.as_ref());
-                response
+        // Gestion des fichiers
+        let extension = requested_path.extension()
+            .and_then(|ext| ext.to_str())
+            .unwrap_or("");
+
+        match extension {
+            "cgi" | "py" | "php" => {
+                // Exécuter le script CGI
+                execute_cgi(requested_path.to_str().unwrap(), stream);
+                // Comme execute_cgi écrit directement dans le stream, nous retournons une réponse vide
+                HttpResponse::new("HTTP/1.1", StatusCode::Ok, false)
             }
-            Err(_) => {
-                let error_page = get_error_page(404, error_pages_path);
-                let mut response = HttpResponse::new("HTTP/1.1", StatusCode::NotFound, false);
-                response.set_body(&error_page);
-                response
+            _ => {
+                // Servir le fichier comme contenu statique
+                match fs::read(&requested_path) {
+                    Ok(content) => {
+                        let content_str = String::from_utf8_lossy(&content);
+                        let mut response = HttpResponse::new("HTTP/1.1", StatusCode::Ok, false);
+                        response.set_body(content_str.as_ref());
+                        response
+                    }
+                    Err(_) => {
+                        let error_page = get_error_page(404, error_pages_path);
+                        let mut response = HttpResponse::new("HTTP/1.1", StatusCode::NotFound, false);
+                        response.set_body(&error_page);
+                        response
+                    }
+                }
             }
         }
     } else {

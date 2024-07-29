@@ -1,4 +1,4 @@
-use std::{clone, collections::HashMap};
+use std:: collections::HashMap;
 #[derive(Debug, Clone)]
 pub struct HttpRequest {
     pub method: String,
@@ -141,7 +141,7 @@ impl HttpRequest {
                 break;
             }
 
-            let mut lines = part.lines();
+            let lines = part.lines();
             let mut headers = HashMap::new();
             let mut body = Vec::new();
             let mut reading_body = false;

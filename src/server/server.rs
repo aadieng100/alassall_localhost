@@ -4,16 +4,15 @@ use crate::handlers::{handle_delete, handle_get, handle_post};
 use crate::cgi::{
     execute_cgi, list_files, serve_400, serve_404, serve_405, serve_415, serve_500, serve_static
 };
-use crate::config::{valable_ext, ServerConfig};
+use crate::config:: ServerConfig;
 use crate::http::{HttpRequest, HttpResponse, StatusCode};
 use crate::server::listener::Listener;
 
 use libc::{
-    epoll_create1, epoll_ctl, epoll_event, epoll_wait, hostent, EPOLLET, EPOLLIN, EPOLL_CTL_ADD, EPOLL_CTL_DEL
+    epoll_create1, epoll_ctl, epoll_event, epoll_wait, EPOLL_CTL_DEL
 };
 use rand::{distributions::Alphanumeric, Rng};
 use std::collections::HashMap;
-use std::fs::File;
 use std::io::{self, Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::os::fd::AsRawFd;
@@ -24,7 +23,7 @@ use std::time:: Instant;
 use std::fs;
 use std::path::Path;
 use std::error::Error;
-
+use std::path::PathBuf;
 
 const MAX_EVENTS: usize = 1024;
 const TIMEOUT: i32 = 1000; // Timeout de 1 seconde
@@ -196,10 +195,33 @@ impl Server {
         if let Some(server) = server_config_file {
             let root_directory = &server.root_directory;
             let global_default_file = server.global_default_files.first().map(String::as_str).unwrap_or("");
+    
             match request.method.as_str() {
                 "GET" => {
-                    let response = handle_get(request, root_directory, "errors", global_default_file);
-                    self.send_response(stream, &response)?;
+                    let mut file_path = PathBuf::from(root_directory);
+                    file_path.push(request.path.trim_start_matches('/'));
+    
+                    if file_path.is_file() {
+                        // Utiliser serve_static pour les fichiers
+                        // let session_id = request.get_session_id().unwrap_or_default();
+                        let new_session_id = generate_session_id();
+                        // let mut sessions = sessions.lock().unwrap();
+                        let mut sessions = self.sessions.lock().unwrap();
+                        sessions.insert(new_session_id.clone(), HashMap::new());
+                        new_session_id.clone();
+    
+                        serve_static(
+                            file_path.to_str().unwrap(),
+                            stream,
+                            new_session_id,
+                            (*self.config_file).clone(),
+                            &vec![&server.default_server_name],
+                        );
+                    } else {
+                        // Utiliser handle_get pour les répertoires et autres cas
+                        let response = handle_get(request, root_directory, "errors", global_default_file, stream);
+                        self.send_response(stream, &response)?;
+                    }
                 }
                 "POST" => {
                     let response = handle_post(request, root_directory, "errors", server.client_body_size_limit);
@@ -223,6 +245,7 @@ impl Server {
     
         Ok(())
     }
+    
     fn send_response(
         &self,
         stream: &mut TcpStream,
@@ -319,10 +342,10 @@ impl Server {
                     // let session_id = if let Some(session_id) = cookies.get("session_id") {
                     //     session_id.clone()
                     // } else {
-                    //     let new_session_id = generate_session_id();
-                    //     let mut sessions = sessions.lock().unwrap();
-                    //     sessions.insert(new_session_id.clone(), HashMap::new());
-                    //     new_session_id
+                        // let new_session_id = generate_session_id();
+                        // let mut sessions = sessions.lock().unwrap();
+                        // sessions.insert(new_session_id.clone(), HashMap::new());
+                        // new_session_id
                     // };
                     // Add session cookie to response
                     // let set_cookie_header = format!("Set-Cookie: session_id={}; Path=/; HttpOnly", session_id);

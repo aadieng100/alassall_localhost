@@ -1,5 +1,4 @@
 use std::fs;
-use std::path::{Path, PathBuf};
 
 pub fn get_interface_html(directory: &str, request_path: &str) -> String {
     let mut file_list_html = String::new();
