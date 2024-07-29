@@ -20,7 +20,7 @@ impl HttpResponse {
         }
     }
 
-    pub fn set_header(&mut self, key: &str, value: &str) {
+    pub fn set_header(&mut self, key: &str, value: String) {
         self.headers.insert(key.to_string(), value.to_string());
     }
 
@@ -58,9 +58,9 @@ impl HttpResponse {
     }
 
     fn format_chunked_body(&self) -> String {
-        let chunk_size = 2; 
+        let chunk_size = 2;
         let mut chunked_body = String::new();
-        
+
         if let Some(ref body) = self.body {
             // Découpage du corps en chunks
             for chunk in body.as_bytes().chunks(chunk_size) {

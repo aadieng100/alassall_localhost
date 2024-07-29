@@ -1,10 +1,10 @@
+use crate::cgi::execute_cgi;
 use crate::errors::error_pages::get_error_page;
 use crate::http::{HttpRequest, HttpResponse, StatusCode};
 use crate::interface::get_interface_html;
-use crate::cgi::execute_cgi;
 use std::fs;
-use std::path::PathBuf;
 use std::net::TcpStream;
+use std::path::PathBuf;
 
 pub fn handle_get(
     request: &HttpRequest,
@@ -18,7 +18,8 @@ pub fn handle_get(
 
     if requested_path.is_dir() {
         // Gestion des répertoires
-        let dir_contents = fs::read_dir(&requested_path).unwrap_or(fs::read_dir(root_directory).unwrap());
+        let dir_contents =
+            fs::read_dir(&requested_path).unwrap_or(fs::read_dir(root_directory).unwrap());
         if dir_contents.count() == 0 {
             let global_default_path = PathBuf::from(root_directory).join(global_default_file);
             if global_default_path.is_file() {
@@ -36,13 +37,17 @@ pub fn handle_get(
             }
         }
         // Générer l'interface HTML pour ce répertoire
-        let html = get_interface_html(requested_path.to_str().unwrap_or(root_directory), &request.path);
+        let html = get_interface_html(
+            requested_path.to_str().unwrap_or(root_directory),
+            &request.path,
+        );
         let mut response = HttpResponse::new("HTTP/1.1", StatusCode::Ok, false);
         response.set_body(&html);
         response
     } else if requested_path.is_file() {
         // Gestion des fichiers
-        let extension = requested_path.extension()
+        let extension = requested_path
+            .extension()
             .and_then(|ext| ext.to_str())
             .unwrap_or("");
 
@@ -64,7 +69,8 @@ pub fn handle_get(
                     }
                     Err(_) => {
                         let error_page = get_error_page(404, error_pages_path);
-                        let mut response = HttpResponse::new("HTTP/1.1", StatusCode::NotFound, false);
+                        let mut response =
+                            HttpResponse::new("HTTP/1.1", StatusCode::NotFound, false);
                         response.set_body(&error_page);
                         response
                     }

@@ -1,4 +1,4 @@
-use std:: collections::HashMap;
+use std::collections::HashMap;
 #[derive(Debug, Clone)]
 pub struct HttpRequest {
     pub method: String,
@@ -8,10 +8,10 @@ pub struct HttpRequest {
     pub body: Option<String>,
     pub multipart_data: Option<Vec<MultipartPart>>,
     pub is_chunked: bool,
-    pub host: Option<String>, 
+    pub host: Option<String>,
 }
 
-#[derive(Debug,Clone)]
+#[derive(Debug, Clone)]
 pub struct MultipartPart {
     pub headers: HashMap<String, String>,
     pub body: Vec<u8>,
@@ -51,7 +51,8 @@ impl HttpRequest {
 
         println!("Headers: {:?}", headers);
 
-        let is_chunked = headers.get("Transfer-Encoding")
+        let is_chunked = headers
+            .get("Transfer-Encoding")
             .map(|encoding| encoding.to_lowercase().contains("chunked"))
             .unwrap_or(false);
 
@@ -95,8 +96,8 @@ impl HttpRequest {
         let mut lines = body.lines();
 
         while let Some(size_line) = lines.next() {
-            let size = usize::from_str_radix(size_line.trim(), 16)
-                .map_err(|_| "Invalid chunk size")?;
+            let size =
+                usize::from_str_radix(size_line.trim(), 16).map_err(|_| "Invalid chunk size")?;
 
             if size == 0 {
                 break;

@@ -50,7 +50,8 @@ pub fn handle_delete(
                 // Gestion des erreurs si la suppression échoue
                 eprintln!("Failed to delete file: {}", e);
                 let error_page = get_error_page(500, error_pages_path);
-                let mut response = HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError, false);
+                let mut response =
+                    HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError, false);
                 response.set_body(&error_page);
                 return response;
             }

@@ -1,29 +1,28 @@
 extern crate httparse;
 extern crate libc;
-use crate::handlers::{handle_delete, handle_get, handle_post};
 use crate::cgi::{
-    execute_cgi, list_files, serve_400, serve_404, serve_405, serve_415, serve_500, serve_static
+    execute_cgi, list_files, serve_400, serve_404, serve_405, serve_415, serve_500, serve_static,
 };
-use crate::config:: ServerConfig;
+use crate::config::ServerConfig;
+use crate::handlers::{handle_delete, handle_get, handle_post};
 use crate::http::{HttpRequest, HttpResponse, StatusCode};
 use crate::server::listener::Listener;
 
-use libc::{
-    epoll_create1, epoll_ctl, epoll_event, epoll_wait, EPOLL_CTL_DEL
-};
+use libc::{epoll_create1, epoll_ctl, epoll_event, epoll_wait, EPOLL_CTL_DEL};
 use rand::{distributions::Alphanumeric, Rng};
 use std::collections::HashMap;
+use std::error::Error;
+use std::fs;
+use std::fs::File;
 use std::io::{self, Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::os::fd::AsRawFd;
 use std::os::unix::io::RawFd;
+use std::path::Path;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time:: Instant;
-use std::fs;
-use std::path::Path;
-use std::error::Error;
-use std::path::PathBuf;
+use std::time::Instant;
 
 const MAX_EVENTS: usize = 1024;
 const TIMEOUT: i32 = 1000; // Timeout de 1 seconde
@@ -34,10 +33,9 @@ pub struct Server {
     pub clients: Arc<Mutex<HashMap<RawFd, (TcpStream, Instant)>>>,
     pub sessions: Arc<Mutex<HashMap<String, HashMap<String, String>>>>, // Add sessions field
     pub config_file: Arc<ServerConfig>,
-    
 }
 impl Server {
-    pub fn new(addresses: Vec<&str>,config_file: &ServerConfig) -> Server {
+    pub fn new(addresses: Vec<&str>, config_file: &ServerConfig) -> Server {
         let epoll_fd = unsafe { epoll_create1(0) };
         let listeners: Vec<Option<Listener>> = addresses
             .iter()
@@ -54,12 +52,12 @@ impl Server {
     pub fn start(&mut self, running: Arc<AtomicBool>, config: &ServerConfig) {
         // Remove None values from listeners
         self.listeners.retain(|listener| listener.is_some());
-        
-             // Créer les chemins au démarrage du serveur
-             if let Err(e) = self.create_paths() {
-                eprintln!("Erreur lors de la création des chemins : {:?}", e);
-                return;
-            }
+
+        // Créer les chemins au démarrage du serveur
+        if let Err(e) = self.create_paths() {
+            eprintln!("Erreur lors de la création des chemins : {:?}", e);
+            return;
+        }
 
         // Register each valid listener
         for listener in &self.listeners {
@@ -101,7 +99,10 @@ impl Server {
                 } else {
                     if let Ok(mut clients) = self.clients.lock() {
                         if let Some((client, _)) = clients.get_mut(&fd) {
-                            if self.handle_client(client, Arc::clone(&self.sessions), config).is_err() {
+                            if self
+                                .handle_client(client, Arc::clone(&self.sessions), config)
+                                .is_err()
+                            {
                                 clients.remove(&fd);
                                 unsafe {
                                     epoll_ctl(
@@ -122,10 +123,10 @@ impl Server {
     fn create_paths(&self) -> Result<(), std::io::Error> {
         for server in &self.config_file.servers {
             let root_dir = Path::new(&server.root_directory);
-            
+
             // Créer le répertoire racine s'il n'existe pas
             fs::create_dir_all(root_dir)?;
-            
+
             // Créer les global_default_files dans le répertoire racine
             for file in &server.global_default_files {
                 let file_path = root_dir.join(file);
@@ -134,7 +135,7 @@ impl Server {
                     fs::File::create(file_path)?;
                 }
             }
-            
+
             for route in &server.routes {
                 // Créer le chemin spécifié dans la route
                 let path = root_dir.join(route.path.trim_start_matches('/'));
@@ -148,13 +149,16 @@ impl Server {
                         fs::File::create(&path)?;
                     }
                 }
-    
+
                 // Créer les fichiers par défaut pour cette route
                 if let Some(default_files) = &route.default_files {
                     for file in default_files {
                         let default_file_path = path.join(file);
                         if !default_file_path.exists() {
-                            println!("Création du fichier par défaut pour la route : {:?}", default_file_path);
+                            println!(
+                                "Création du fichier par défaut pour la route : {:?}",
+                                default_file_path
+                            );
                             fs::File::create(default_file_path)?;
                         }
                     }
@@ -194,69 +198,107 @@ impl Server {
     
         if let Some(server) = server_config_file {
             let root_directory = &server.root_directory;
-            let global_default_file = server.global_default_files.first().map(String::as_str).unwrap_or("");
+            let global_default_file = server
+                .global_default_files
+                .first()
+                .map(String::as_str)
+                .unwrap_or("");
     
-            match request.method.as_str() {
+            // Gérer les cookies avant le match
+            let cookies = parse_cookies(&request.headers);
+            let session_id;
+            let new_session_id;
+    
+            if let Some(existing_session_id) = cookies.get("session_id") {
+                session_id = existing_session_id.clone();
+                new_session_id = None; // Pas besoin de générer un nouveau ID
+            } else {
+                new_session_id = Some(generate_session_id());
+                let new_session_id_str = new_session_id.as_ref().unwrap();
+                let mut sessions = self.sessions.lock().unwrap();
+                sessions.insert(new_session_id_str.clone(), HashMap::new());
+                session_id = new_session_id_str.clone();
+            }
+    
+            let mut response = match request.method.as_str() {
                 "GET" => {
                     let mut file_path = PathBuf::from(root_directory);
                     file_path.push(request.path.trim_start_matches('/'));
     
-                    if file_path.is_file() {
-                        // Utiliser serve_static pour les fichiers
-                        // let session_id = request.get_session_id().unwrap_or_default();
-                        let new_session_id = generate_session_id();
-                        // let mut sessions = sessions.lock().unwrap();
-                        let mut sessions = self.sessions.lock().unwrap();
-                        sessions.insert(new_session_id.clone(), HashMap::new());
-                        new_session_id.clone();
-    
+                    let mut response = if file_path.is_file() {
                         serve_static(
                             file_path.to_str().unwrap(),
                             stream,
-                            new_session_id,
                             (*self.config_file).clone(),
                             &vec![&server.default_server_name],
                         );
+                        HttpResponse::new("HTTP/1.1", StatusCode::Ok, true)
                     } else {
-                        // Utiliser handle_get pour les répertoires et autres cas
-                        let response = handle_get(request, root_directory, "errors", global_default_file, stream);
-                        self.send_response(stream, &response)?;
-                    }
+                        handle_get(
+                            request,
+                            root_directory,
+                            "errors",
+                            global_default_file,
+                            stream,
+                        )
+                    };
+    
+                    // Écrire les données de session dans un fichier
+                    let mut sessions = self.sessions.lock().unwrap();
+                    let bytes_sessions = serde_json::to_vec(&*sessions)?;
+                    let mut file_sessions = File::create("./confidential.json")?;
+                    file_sessions.write_all(&bytes_sessions)?;
+    
+                    response
                 }
-                "POST" => {
-                    let response = handle_post(request, root_directory, "errors", server.client_body_size_limit);
-                    self.send_response(stream, &response)?;
-                }
-                "DELETE" => {
-                    let response = handle_delete(request, root_directory, "errors");
-                    self.send_response(stream, &response)?;
-                }
+                "POST" => handle_post(
+                    request,
+                    root_directory,
+                    "errors",
+                    server.client_body_size_limit,
+                ),
+                "DELETE" => handle_delete(request, root_directory, "errors"),
                 _ => {
                     let mut response = HttpResponse::new("HTTP/1.1", StatusCode::MethodNotAllowed, false);
                     response.set_body("Méthode non autorisée");
-                    self.send_response(stream, &response)?;
+                    response
                 }
-            }
+            };
+    
+            // Ajouter un cookie `Set-Cookie` seulement si c'est nécessaire
+            let cookie_value = new_session_id.unwrap_or(session_id);
+            response.set_header("Set-Cookie", format!("session_id={}", cookie_value));
+    
+            self.send_response(stream, &mut response, "")?;
         } else {
             let mut response = HttpResponse::new("HTTP/1.1", StatusCode::NotFound, false);
             response.set_body("Serveur non trouvé pour l'hôte et le port donnés");
-            self.send_response(stream, &response)?;
+            self.send_response(stream, &mut response, "")?;
         }
     
         Ok(())
     }
     
+
     fn send_response(
         &self,
         stream: &mut TcpStream,
-        response: &HttpResponse,
+        response: &mut HttpResponse,
+        new_session_id:&str
     ) -> Result<(), std::io::Error> {
         if response.is_chunked {
             println!("Sending chunked response");
             self.send_chunked_response(stream, response)
         } else {
+            if !new_session_id.is_empty(){
+                response.set_header("Set-Cookie: ",format!("session_id={new_session_id}; Path=/; HttpOnly; Max-Age=30"))
+            }
+
             let response_str = response.to_string();
-            println!("Sending response without chunked encoding: {}", response_str);
+            println!(
+                "Sending response without chunked encoding: {}",
+                response_str
+            );
             stream.write_all(response_str.as_bytes())?;
             stream.flush()?;
             Ok(())
@@ -298,7 +340,8 @@ impl Server {
         Ok(())
     }
 
-    pub fn handle_client(&self,
+    pub fn handle_client(
+        &self,
         stream: &mut TcpStream,
         sessions: Arc<Mutex<HashMap<String, HashMap<String, String>>>>,
         config: &ServerConfig,
@@ -342,10 +385,10 @@ impl Server {
                     // let session_id = if let Some(session_id) = cookies.get("session_id") {
                     //     session_id.clone()
                     // } else {
-                        // let new_session_id = generate_session_id();
-                        // let mut sessions = sessions.lock().unwrap();
-                        // sessions.insert(new_session_id.clone(), HashMap::new());
-                        // new_session_id
+                    //     let new_session_id = generate_session_id();
+                    //     let mut sessions = sessions.lock().unwrap();
+                    //     sessions.insert(new_session_id.clone(), HashMap::new());
+                    //     new_session_id
                     // };
                     // Add session cookie to response
                     // let set_cookie_header = format!("Set-Cookie: session_id={}; Path=/; HttpOnly", session_id);
@@ -362,7 +405,7 @@ impl Server {
                     // let mut file_sessions = File::create("./confidential.json")?;
                     // file_sessions.write_all(&bytes_sessions)?;
                     // // Handle the request
-    
+
                     // let ip_addr = match get_ip_adress(stream) {
                     //     Ok(ip) => ip,
                     //     Err(err) => {
@@ -381,7 +424,7 @@ impl Server {
                     //         if metadata.is_file() {
                     //             // Si c'est un fichier, exécuter le CGI si nécessaire
                     //             if file_path.starts_with("./cgi-bin/") {
-                    //                 execute_cgi(file_path, stream); 
+                    //                 execute_cgi(file_path, stream);
                     //             } else {
                     //                 if valable_ext(config.servers.clone(), ip_addr, file_path){
                     //                     serve_static(file_path, stream, session_id.clone(), config.clone(), &hosts);
@@ -398,7 +441,7 @@ impl Server {
                     //     } else {
                     //         // Si le chemin n'existe pas, répondre avec une erreur 404
                     //         serve_404(stream,config.clone(), &hosts);
-                            
+
                     //     }
                     // }
                 } else {
@@ -421,8 +464,6 @@ impl Server {
         Ok(())
     }
 }
-
-
 
 pub fn get_ip_adress(stream: &TcpStream) -> Result<String, io::Error> {
     // Récupérer l'adresse locale à partir du TcpStream
@@ -451,7 +492,6 @@ pub fn parse_cookies(headers: &HashMap<String, String>) -> HashMap<String, Strin
     cookies
 }
 
-
 // ////////////////////////////////////// HANDLE SESSION ///////////////////////////////////
 
 pub fn generate_session_id() -> String {
@@ -461,4 +501,3 @@ pub fn generate_session_id() -> String {
         .map(char::from)
         .collect()
 }
-
