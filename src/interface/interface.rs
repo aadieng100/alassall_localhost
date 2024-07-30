@@ -1,5 +1,4 @@
 use std::fs;
-use std::path::{Path, PathBuf};
 
 pub fn get_interface_html(directory: &str, request_path: &str) -> String {
     let mut file_list_html = String::new();
@@ -10,7 +9,8 @@ pub fn get_interface_html(directory: &str, request_path: &str) -> String {
                     if let Some(file_name_str) = file_name.to_str() {
                         let is_directory = entry.file_type().map(|ft| ft.is_dir()).unwrap_or(false);
                         let item_type = if is_directory { "directory" } else { "file" };
-                        let full_path = format!("{}/{}", request_path.trim_end_matches('/'), file_name_str);
+                        let full_path =
+                            format!("{}/{}", request_path.trim_end_matches('/'), file_name_str);
                         let onclick = if is_directory {
                             format!("onclick=\"openDirectory('{}')\"", full_path)
                         } else {

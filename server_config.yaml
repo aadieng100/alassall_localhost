@@ -7,12 +7,12 @@ servers:
     root_directory: "./sites/127_0_0_1"
     global_default_files: ["index.html","alou"]
     error_pages:
-      400: "errors/400.html"
-      403: "errors/403.html"
-      404: "errors/404.html"
-      405: "errors/405.html"
-      413: "errors/413.html"
-      500: "errors/500.html"
+      400: "./errors/400.html"
+      403: "./errors/403.html"
+      404: "./errors/404.html"
+      405: "./errors/405.html"
+      413: "./errors/413.html"
+      500: "./errors/500.html"
     client_body_size_limit: 10485760 # 10MB
     ext: ["html"]
     routes:
@@ -42,12 +42,12 @@ servers:
     root_directory: "./sites/127_0_0_2"
     global_default_files: ["index.html", "index.php", "default.html"]
     error_pages:
-      400: "errors/400.html"
-      403: "errors/403.html"
-      404: "errors/404.html"
-      405: "errors/405.html"
-      413: "errors/413.html"
-      500: "errors/500.html"
+      400: "./errors/400.html"
+      403: "./errors/403.html"
+      404: "./errors/404.html"
+      405: "./errors/405.html"
+      413: "./errors/413.html"
+      500: "./errors/500.html"
     client_body_size_limit: 10485760 # 10MB
     ext: ["html"]
     routes:

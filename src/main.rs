@@ -1,3 +1,4 @@
+mod cgi;
 mod config;
 mod errors;
 mod handlers;
@@ -5,16 +6,14 @@ mod http;
 mod interface;
 mod server;
 mod utils;
-mod cgi;
 
-use crate::utils::init_dir;
 use crate::config::load_config;
 use crate::server::Server;
+use crate::utils::init_dir;
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread;
-
 
 fn main() {
     let configs = match load_config("server_config.yaml") {

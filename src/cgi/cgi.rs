@@ -1,7 +1,7 @@
 use std::{
     fs,
     io::{self, Write},
-    net:: TcpStream,
+    net::TcpStream,
     path::Path,
     process::Command,
 };
@@ -11,10 +11,14 @@ use crate::http::response::HttpResponse;
 use crate::http::status::StatusCode;
 // use crate::http::{HttpRequest, HttpResponse, StatusCode};
 
-
-pub fn serve_static(file_path: &str, stream: &mut TcpStream, session_id: String,config: ServerConfig, hosts: &Vec<&str>) {
+pub fn serve_static(
+    file_path: &str,
+    stream: &mut TcpStream,
+    config: ServerConfig,
+    hosts: &Vec<&str>,
+) {
     if !Path::new(file_path).exists() {
-        serve_404(stream,config, hosts);
+        serve_404(stream, config, hosts);
         return;
     }
     match fs::read(file_path) {
@@ -36,10 +40,9 @@ pub fn serve_static(file_path: &str, stream: &mut TcpStream, session_id: String,
             };
             // ADD THE COOKIE IN THE HEADER
             let response = format!(
-                "HTTP/1.1 200 OK\r\nContent-Type: {}\r\nContent-Length: {}\r\nSet-Cookie: session_id={}; Path=/; HttpOnly; Max-Age=30\r\n\r\n",
+                "HTTP/1.1 200 OK\r\nContent-Type: {}\r\nContent-Length: {}\r\n\r\n",
                 content_type,
-                content.len(),
-                session_id
+                content.len()
             );
             stream.write(response.as_bytes()).unwrap();
             stream.write(&content).unwrap();
@@ -51,7 +54,12 @@ pub fn serve_static(file_path: &str, stream: &mut TcpStream, session_id: String,
     }
 }
 
-fn execute_php(file_path: &str, stream: &mut TcpStream,config: ServerConfig, hosts: &Vec<&str>) ->io::Result<()> {
+fn execute_php(
+    file_path: &str,
+    stream: &mut TcpStream,
+    config: ServerConfig,
+    hosts: &Vec<&str>,
+) -> io::Result<()> {
     let output = Command::new("php")
         .arg(file_path)
         .output()
@@ -72,7 +80,12 @@ fn execute_php(file_path: &str, stream: &mut TcpStream,config: ServerConfig, hos
     }
     Ok(())
 }
-fn execute_python(file_path: &str, stream: &mut TcpStream,config: ServerConfig, hosts: &Vec<&str>) ->io::Result<()>{
+fn execute_python(
+    file_path: &str,
+    stream: &mut TcpStream,
+    config: ServerConfig,
+    hosts: &Vec<&str>,
+) -> io::Result<()> {
     let output = Command::new("python3")
         .arg(file_path)
         .output()
@@ -94,14 +107,14 @@ fn execute_python(file_path: &str, stream: &mut TcpStream,config: ServerConfig, 
     Ok(())
 }
 
-pub fn serve_404(stream: &mut TcpStream,config: ServerConfig, hosts: &Vec<&str>) {
+pub fn serve_404(stream: &mut TcpStream, config: ServerConfig, hosts: &Vec<&str>) {
     // let mut response = HttpResponse::new("HTTP/1.1", StatusCode::NotFound);
     // response.set_body("Not found");
     // let response_str = response.to_string();
     // stream.write_all(response_str.as_bytes()).unwrap();
     // let hosts: Vec<&str> = request.host.as_ref().unwrap().split(":").collect();
-    let mut err_path =Some(String::new());
-    for serv in config.servers{
+    let mut err_path = Some(String::new());
+    for serv in config.servers {
         if hosts[0] == serv.host {
             err_path = serv.error_pages.get(&404).cloned();
         }
@@ -111,50 +124,46 @@ pub fn serve_404(stream: &mut TcpStream,config: ServerConfig, hosts: &Vec<&str>)
     if err_path.is_some() {
         contents = match fs::read_to_string(err_path.unwrap()) {
             Ok(c) => c,
-            Err(_)=> String::new(),
+            Err(_) => String::new(),
         }
     }
     let length = contents.len();
 
-    let response = format!(
-        "{status_line}\r\nContent-Length: {length}\r\n\r\n{contents}"
-    );
+    let response = format!("{status_line}\r\nContent-Length: {length}\r\n\r\n{contents}");
 
     stream.write_all(response.as_bytes()).unwrap();
 }
 
-pub fn serve_400(stream: &mut TcpStream,config: ServerConfig) {
+pub fn serve_400(stream: &mut TcpStream, config: ServerConfig) {
     // let mut response = HttpResponse::new("HTTP/1.1", StatusCode::BadRequest);
     // response.set_body("Bad request");
     // let response_str = response.to_string();
     // stream.write_all(response_str.as_bytes()).unwrap();
-    let err_path: Option<String> = config.servers.iter().find_map(|ser| {
-        ser.error_pages.get(&400).cloned()
-    });
-    
+    let err_path: Option<String> = config
+        .servers
+        .iter()
+        .find_map(|ser| ser.error_pages.get(&400).cloned());
+
     let status_line = "HTTP/1.1 400 BAD REQUEST";
     let mut contents = String::new();
     if err_path.is_some() {
         contents = match fs::read_to_string(err_path.unwrap()) {
             Ok(c) => c,
-            Err(_)=> String::new(),
+            Err(_) => String::new(),
         }
     }
     let length = contents.len();
 
-    let response = format!(
-        "{status_line}\r\nContent-Length: {length}\r\n\r\n{contents}"
-    );
+    let response = format!("{status_line}\r\nContent-Length: {length}\r\n\r\n{contents}");
 
     stream.write_all(response.as_bytes()).unwrap();
-    
 }
 
-pub fn serve_500(stream: &mut TcpStream,config: ServerConfig, hosts: &Vec<&str>) {
+pub fn serve_500(stream: &mut TcpStream, config: ServerConfig, hosts: &Vec<&str>) {
     // let response = "HTTP/1.1 500 Internal server error\r\n\r\n500 Internal server error";
     // stream.write(response.as_bytes()).unwrap();
-    let mut err_path =Some(String::new());
-    for serv in config.servers{
+    let mut err_path = Some(String::new());
+    for serv in config.servers {
         if hosts[0] == serv.host {
             err_path = serv.error_pages.get(&500).cloned();
         }
@@ -164,14 +173,12 @@ pub fn serve_500(stream: &mut TcpStream,config: ServerConfig, hosts: &Vec<&str>)
     if err_path.is_some() {
         contents = match fs::read_to_string(err_path.unwrap()) {
             Ok(c) => c,
-            Err(_)=> String::new(),
+            Err(_) => String::new(),
         }
     }
     let length = contents.len();
 
-    let response = format!(
-        "{status_line}\r\nContent-Length: {length}\r\n\r\n{contents}"
-    );
+    let response = format!("{status_line}\r\nContent-Length: {length}\r\n\r\n{contents}");
 
     stream.write_all(response.as_bytes()).unwrap();
 }
@@ -184,26 +191,29 @@ pub fn serve_405(stream: &mut TcpStream, error_path: Option<&String>) {
     if error_path.is_some() {
         contents = match fs::read_to_string(error_path.unwrap()) {
             Ok(c) => c,
-            Err(_)=> String::new(),
+            Err(_) => String::new(),
         }
     }
     let length = contents.len();
 
-    let response = format!(
-        "{status_line}\r\nContent-Length: {length}\r\n\r\n{contents}"
-    );
+    let response = format!("{status_line}\r\nContent-Length: {length}\r\n\r\n{contents}");
 
     stream.write_all(response.as_bytes()).unwrap();
 }
 
 pub fn serve_415(stream: &mut TcpStream) {
-    let mut response = HttpResponse::new("HTTP/1.1", StatusCode::UnsupportedMediaType,false);
+    let mut response = HttpResponse::new("HTTP/1.1", StatusCode::UnsupportedMediaType, false);
     response.set_body("Unsupported Media Type");
     let response_str = response.to_string();
     stream.write_all(response_str.as_bytes()).unwrap();
 }
 
-pub fn list_files(dir_path: &str, stream: &mut TcpStream, config: ServerConfig, hosts: &Vec<&str>) -> io::Result<()> {
+pub fn list_files(
+    dir_path: &str,
+    stream: &mut TcpStream,
+    config: ServerConfig,
+    hosts: &Vec<&str>,
+) -> io::Result<()> {
     // let ip_addr = match get_ip_adress(stream) {
     //     Ok(ip) => ip,
     //     Err(err) => {
@@ -245,7 +255,7 @@ pub fn list_files(dir_path: &str, stream: &mut TcpStream, config: ServerConfig, 
         stream.write(response.as_bytes())?;
         stream.write(content.as_bytes())?;
     } else {
-        serve_404(stream,config, hosts);
+        serve_404(stream, config, hosts);
     }
     Ok(())
 }

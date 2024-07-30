@@ -4,7 +4,6 @@ use std::fs;
 #[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct ServerConfig {
     pub servers: Vec<Server>,
-
 }
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
@@ -27,7 +26,7 @@ pub struct Route {
     pub root_directory: String,
     pub default_files: Option<Vec<String>>,
     pub cgi: Option<CGI>,
-}       
+}
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct CGI {
@@ -48,8 +47,8 @@ pub fn valable_ext(servers: Vec<Server>, ip_addr: String, file_path: &str) -> bo
     let extension = file_path.split('.').last().unwrap_or("");
 
     for s in servers {
-        if s.host == ip_addr && s.ext.contains(&format!("{}",extension)){
-            return true
+        if s.host == ip_addr && s.ext.contains(&format!("{}", extension)) {
+            return true;
         }
     }
     false

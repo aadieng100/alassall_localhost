@@ -20,7 +20,7 @@ impl StatusCode {
             StatusCode::MethodNotAllowed => "Method Not Allowed",
             StatusCode::PayloadTooLarge => "Payload Too Large",
             StatusCode::InternalServerError => "Internal Server Error",
-            StatusCode::UnsupportedMediaType => "Unsupported Media Type"
+            StatusCode::UnsupportedMediaType => "Unsupported Media Type",
         }
     }
 

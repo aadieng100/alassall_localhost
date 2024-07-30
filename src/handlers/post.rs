@@ -2,7 +2,7 @@ use crate::errors::error_pages::get_error_page;
 use crate::http::{HttpRequest, HttpResponse, StatusCode};
 use std::fs;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 fn extract_filename_from_part_body(body: &[u8]) -> Option<String> {
     let body_str = String::from_utf8_lossy(body);
@@ -61,7 +61,8 @@ pub fn handle_post(
                 if !parent_dir.exists() {
                     if let Err(_) = fs::create_dir_all(parent_dir) {
                         let error_page = get_error_page(500, error_pages_path);
-                        let mut response = HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError, false);
+                        let mut response =
+                            HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError, false);
                         response.set_body(&error_page);
                         return response;
                     }
@@ -73,7 +74,8 @@ pub fn handle_post(
             if file_content.len() > client_body_size_limit {
                 // Vérifier la limite de taille de corps de requête
                 let error_page = get_error_page(413, error_pages_path);
-                let mut response = HttpResponse::new("HTTP/1.1", StatusCode::PayloadTooLarge, false);
+                let mut response =
+                    HttpResponse::new("HTTP/1.1", StatusCode::PayloadTooLarge, false);
                 response.set_body(&error_page);
                 return response;
             }
@@ -82,7 +84,8 @@ pub fn handle_post(
                 Ok(mut file) => {
                     if let Err(_) = file.write_all(&file_content) {
                         let error_page = get_error_page(500, error_pages_path);
-                        let mut response = HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError, false);
+                        let mut response =
+                            HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError, false);
                         response.set_body(&error_page);
                         return response;
                     }
@@ -90,7 +93,8 @@ pub fn handle_post(
                 Err(e) => {
                     eprintln!("Failed to create file: {}", e);
                     let error_page = get_error_page(500, error_pages_path);
-                    let mut response = HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError, false);
+                    let mut response =
+                        HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError, false);
                     response.set_body(&error_page);
                     return response;
                 }
@@ -138,7 +142,8 @@ pub fn handle_post(
         if !parent_dir.exists() {
             if let Err(_) = fs::create_dir_all(parent_dir) {
                 let error_page = get_error_page(500, error_pages_path);
-                let mut response = HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError, false);
+                let mut response =
+                    HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError, false);
                 response.set_body(&error_page);
                 return response;
             }
@@ -152,13 +157,15 @@ pub fn handle_post(
                 if body_bytes.len() > client_body_size_limit {
                     // Vérifier la limite de taille de corps de requête
                     let error_page = get_error_page(413, error_pages_path);
-                    let mut response = HttpResponse::new("HTTP/1.1", StatusCode::PayloadTooLarge, false);
+                    let mut response =
+                        HttpResponse::new("HTTP/1.1", StatusCode::PayloadTooLarge, false);
                     response.set_body(&error_page);
                     return response;
                 }
                 if let Err(_) = file.write_all(body_bytes) {
                     let error_page = get_error_page(500, error_pages_path);
-                    let mut response = HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError, false);
+                    let mut response =
+                        HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError, false);
                     response.set_body(&error_page);
                     return response;
                 }
@@ -192,7 +199,8 @@ pub fn handle_post(
         Err(e) => {
             eprintln!("Failed to create file: {}", e);
             let error_page = get_error_page(500, error_pages_path);
-            let mut response = HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError, false);
+            let mut response =
+                HttpResponse::new("HTTP/1.1", StatusCode::InternalServerError, false);
             response.set_body(&error_page);
             return response;
         }
