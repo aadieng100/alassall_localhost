@@ -13,11 +13,12 @@ servers:
       405: "./errors/405.html"
       413: "./errors/413.html"
       500: "./errors/500.html"
-    client_body_size_limit: 10485760 # 10MB
-    ext: ["html", "py"]
+      415: "./errors/415.html"
+    client_body_size_limit: 100 # 10MB
+    ext: ["html", "png"]
     routes:
       - path: "/"
-        methods: ["GET"]
+        methods: ["GET", "POST"]
         root_directory: "./sites/127_0_0_1"
         default_files: ["index.html", "home.html"]
 
@@ -48,6 +49,7 @@ servers:
       405: "./errors/405.html"
       413: "./errors/413.html"
       500: "./errors/500.html"
+      415: "./errors/415.html"
     client_body_size_limit: 10485760 # 10MB
     ext: ["html"]
     routes:

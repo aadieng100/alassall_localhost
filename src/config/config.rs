@@ -46,9 +46,9 @@ pub fn load_config(filename: &str) -> Result<ServerConfig, Box<dyn std::error::E
 pub fn valable_ext(servers: Vec<Server>, ip_addr: String, file_path: PathBuf) -> bool {
     // let extension = file_path.split('.').last().unwrap_or("");
     let extension = file_path
-            .extension()
-            .and_then(|ext| ext.to_str())
-            .unwrap_or("");
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .unwrap_or("");
 
     for s in servers {
         if s.host == ip_addr && s.ext.contains(&format!("{}", extension)) {

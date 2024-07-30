@@ -48,11 +48,19 @@ pub fn handle_post(
     client_body_size_limit: usize,
 ) -> HttpResponse {
     let path = request.path.trim_start_matches('/'); // Chemin de l'URL
+    // println!("HEADER: {:#?}", request.headers);
 
     if let Some(body) = &request.body {
+        if request.body.as_ref().unwrap().len() > client_body_size_limit{
+            let error_page = get_error_page(413, error_pages_path);
+                    let mut response =
+                        HttpResponse::new("HTTP/1.1", StatusCode::PayloadTooLarge, false);
+                    response.set_body(&error_page);
+                    return response;
+        }
         let body_bytes = body.as_bytes(); // Convertir en &[u8]
         let filename = extract_filename_from_part_body(body_bytes);
-
+        
         if let Some(filename) = filename {
             let requested_file = PathBuf::from(root_directory).join(path).join(filename);
             // println!("Requested file: {}", requested_file.display());
@@ -70,7 +78,6 @@ pub fn handle_post(
             }
 
             let file_content = extract_file_content(body_bytes);
-
             if file_content.len() > client_body_size_limit {
                 // Vérifier la limite de taille de corps de requête
                 let error_page = get_error_page(413, error_pages_path);
@@ -136,6 +143,14 @@ pub fn handle_post(
     }
 
     let requested_file = PathBuf::from(root_directory).join(path).join(filename);
+    // println!("PATH {:?}", requested_file);
+    // if !requested_file.exists(){
+    //     let error_page = get_error_page(400, error_pages_path);
+    //     let mut response =
+    //         HttpResponse::new("HTTP/1.1", StatusCode::BadRequest, false);
+    //     response.set_body(&error_page);
+    //     return response;
+    // }
     // println!("Requested file: {}", requested_file.display());
 
     if let Some(parent_dir) = requested_file.parent() {
@@ -169,11 +184,6 @@ pub fn handle_post(
                     response.set_body(&error_page);
                     return response;
                 }
-            } else {
-                let error_page = get_error_page(400, error_pages_path);
-                let mut response = HttpResponse::new("HTTP/1.1", StatusCode::BadRequest, false);
-                response.set_body(&error_page);
-                return response;
             }
 
             let mut response = HttpResponse::new("HTTP/1.1", StatusCode::Ok, false);

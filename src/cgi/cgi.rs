@@ -131,7 +131,9 @@ pub fn serve_404(stream: &mut TcpStream, config: ServerConfig, hosts: &Vec<&str>
 
     let response = format!("{status_line}\r\nContent-Length: {length}\r\n\r\n{contents}");
 
-    stream.write_all(response.as_bytes()).unwrap();
+    if let Err(e) = stream.write_all(response.as_bytes()) {
+        eprintln!("Failed to write response: {}", e);
+    }
 }
 
 pub fn serve_400(stream: &mut TcpStream, config: ServerConfig) {
@@ -156,7 +158,10 @@ pub fn serve_400(stream: &mut TcpStream, config: ServerConfig) {
 
     let response = format!("{status_line}\r\nContent-Length: {length}\r\n\r\n{contents}");
 
-    stream.write_all(response.as_bytes()).unwrap();
+    // stream.write_all(response.as_bytes()).expect("Error");
+    if let Err(e) = stream.write_all(response.as_bytes()) {
+        eprintln!("Failed to write response: {}", e);
+    }
 }
 
 pub fn serve_500(stream: &mut TcpStream, config: ServerConfig, hosts: &Vec<&str>) {
@@ -180,7 +185,9 @@ pub fn serve_500(stream: &mut TcpStream, config: ServerConfig, hosts: &Vec<&str>
 
     let response = format!("{status_line}\r\nContent-Length: {length}\r\n\r\n{contents}");
 
-    stream.write_all(response.as_bytes()).unwrap();
+    if let Err(e) = stream.write_all(response.as_bytes()) {
+        eprintln!("Failed to write response: {}", e);
+    }
 }
 
 pub fn serve_405(stream: &mut TcpStream, error_path: Option<&String>) {
@@ -198,14 +205,42 @@ pub fn serve_405(stream: &mut TcpStream, error_path: Option<&String>) {
 
     let response = format!("{status_line}\r\nContent-Length: {length}\r\n\r\n{contents}");
 
-    stream.write_all(response.as_bytes()).unwrap();
+    if let Err(e) = stream.write_all(response.as_bytes()) {
+        eprintln!("Failed to write response: {}", e);
+    }
 }
 
-pub fn serve_415(stream: &mut TcpStream) {
-    let mut response = HttpResponse::new("HTTP/1.1", StatusCode::UnsupportedMediaType, false);
-    response.set_body("Unsupported Media Type");
-    let response_str = response.to_string();
-    stream.write_all(response_str.as_bytes()).unwrap();
+// pub fn serve_415(stream: &mut TcpStream) {
+//     let mut response = HttpResponse::new("HTTP/1.1", StatusCode::UnsupportedMediaType, false);
+//     response.set_body("Unsupported Media Type");
+//     let response_str = response.to_string();
+//     stream.write_all(response_str.as_bytes()).unwrap();
+// }
+
+pub fn serve_415(stream: &mut TcpStream, config: ServerConfig, host: &String) {
+    // let response = "HTTP/1.1 500 Internal server error\r\n\r\n500 Internal server error";
+    // stream.write(response.as_bytes()).unwrap();
+    let mut err_path = Some(String::new());
+    for serv in config.servers {
+        if *host == serv.host {
+            err_path = serv.error_pages.get(&415).cloned();
+        }
+    }
+    let status_line = "HTTP/1.1 415 Unsupported Media Type";
+    let mut contents = String::new();
+    if err_path.is_some() {
+        contents = match fs::read_to_string(err_path.unwrap()) {
+            Ok(c) => c,
+            Err(_) => String::new(),
+        }
+    }
+    let length = contents.len();
+
+    let response = format!("{status_line}\r\nContent-Length: {length}\r\n\r\n{contents}");
+
+    if let Err(e) = stream.write_all(response.as_bytes()) {
+        eprintln!("Failed to write response: {}", e);
+    }
 }
 
 pub fn list_files(

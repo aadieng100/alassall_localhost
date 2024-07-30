@@ -173,8 +173,8 @@ impl Server {
         stream: &mut TcpStream,
         request: &HttpRequest,
         config: &ServerConfig,
-        ip_addr: String
-    ) -> Result<(), Box<dyn Error>> {
+        ip_addr: String,
+    ) -> Result<(), io::Error> {
         let host_port = request
             .headers
             .get("Host")
@@ -191,13 +191,13 @@ impl Server {
             .unwrap_or("8080")
             .parse::<u16>()
             .unwrap_or(8080);
-    
+
         let server_config_file = self
             .config_file
             .servers
             .iter()
             .find(|server| server.host == host && server.ports.contains(&(port as u64)));
-    
+
         if let Some(server) = server_config_file {
             let root_directory = &server.root_directory;
             let global_default_file = server
@@ -205,12 +205,12 @@ impl Server {
                 .first()
                 .map(String::as_str)
                 .unwrap_or("");
-    
+
             // Gérer les cookies avant le match
             let cookies = parse_cookies(&request.headers);
             let session_id;
             let new_session_id;
-    
+
             if let Some(existing_session_id) = cookies.get("session_id") {
                 session_id = existing_session_id.clone();
                 new_session_id = None; // Pas besoin de générer un nouveau ID
@@ -221,14 +221,33 @@ impl Server {
                 sessions.insert(new_session_id_str.clone(), HashMap::new());
                 session_id = new_session_id_str.clone();
             }
-            
+            // CHECK THE PATH METHOD
+            let hosts: Vec<&str> = request.host.as_ref().unwrap().split(":").collect();
+            let new_servers_config = config.clone();
+            for serv in new_servers_config.servers {
+                if hosts[0] == serv.host {
+                    for r in serv.routes {
+                        if request.path.trim_matches('/') == r.path.trim_matches('/') {
+                            if !r.methods.contains(&request.method) {
+                                // println!("OK THE METHOD IS ALLOWED.......")
+                                let err_path = serv.error_pages.get(&405);
+                                serve_405(stream, err_path);
+                                return Err(io::Error::new(
+                                    io::ErrorKind::Other,
+                                    "Method not accepted",
+                                ));
+                            }
+                        }
+                    }
+                }
+            }
             let mut response = match request.method.as_str() {
                 "GET" => {
                     let mut file_path = PathBuf::from(root_directory);
                     file_path.push(request.path.trim_start_matches('/'));
-    
+
                     let mut response = if file_path.is_file() {
-                        if valable_ext(config.servers.clone(), ip_addr, file_path.clone()){
+                        if valable_ext(config.servers.clone(), ip_addr, file_path.clone()) {
                             serve_static(
                                 file_path.to_str().unwrap(),
                                 stream,
@@ -236,13 +255,14 @@ impl Server {
                                 &vec![&server.default_server_name],
                             );
                             HttpResponse::new("HTTP/1.1", StatusCode::Ok, true)
-                        }else {
+                        } else {
+                            serve_415(stream, config.clone(), &host);
+                            // println!("HHHHHHHH{}", host);
                             HttpResponse::new("HTTP/1.1", StatusCode::UnsupportedMediaType, true)
                             // Indique le code 415
                             // serve_415(stream);
                             // println!("Fichier non pas pris en charge par le serveur.");
                         }
-                        
                     } else {
                         handle_get(
                             request,
@@ -252,13 +272,13 @@ impl Server {
                             stream,
                         )
                     };
-    
+
                     // Écrire les données de session dans un fichier
                     let mut sessions = self.sessions.lock().unwrap();
                     let bytes_sessions = serde_json::to_vec(&*sessions)?;
                     let mut file_sessions = File::create("./confidential.json")?;
                     file_sessions.write_all(&bytes_sessions)?;
-    
+
                     response
                 }
                 "POST" => handle_post(
@@ -269,39 +289,42 @@ impl Server {
                 ),
                 "DELETE" => handle_delete(request, root_directory, "errors"),
                 _ => {
-                    let mut response = HttpResponse::new("HTTP/1.1", StatusCode::MethodNotAllowed, false);
+                    let mut response =
+                        HttpResponse::new("HTTP/1.1", StatusCode::MethodNotAllowed, false);
                     response.set_body("Méthode non autorisée");
                     response
                 }
             };
-    
+
             // Ajouter un cookie `Set-Cookie` seulement si c'est nécessaire
             let cookie_value = new_session_id.unwrap_or(session_id);
             response.set_header("Set-Cookie", format!("session_id={}", cookie_value));
-    
+
             self.send_response(stream, &mut response, "")?;
         } else {
             let mut response = HttpResponse::new("HTTP/1.1", StatusCode::NotFound, false);
             response.set_body("Serveur non trouvé pour l'hôte et le port donnés");
             self.send_response(stream, &mut response, "")?;
         }
-    
+
         Ok(())
     }
-    
 
     fn send_response(
         &self,
         stream: &mut TcpStream,
         response: &mut HttpResponse,
-        new_session_id:&str
+        new_session_id: &str,
     ) -> Result<(), std::io::Error> {
         if response.is_chunked {
             // println!("Sending chunked response");
             self.send_chunked_response(stream, response)
         } else {
-            if !new_session_id.is_empty(){
-                response.set_header("Set-Cookie: ",format!("session_id={new_session_id}; Path=/; HttpOnly; Max-Age=30"))
+            if !new_session_id.is_empty() {
+                response.set_header(
+                    "Set-Cookie: ",
+                    format!("session_id={new_session_id}; Path=/; HttpOnly; Max-Age=30"),
+                )
             }
 
             let response_str = response.to_string();
@@ -370,23 +393,22 @@ impl Server {
                 // println!("Read {} bytes from client", size);
                 let request_str = String::from_utf8_lossy(&buffer[..size]);
                 if let Ok(request) = HttpRequest::parse(&request_str) {
-                    
-                    // CHECK THE PATH METHOD
-                    let hosts: Vec<&str> = request.host.as_ref().unwrap().split(":").collect();
-                    let new_servers_config = config.clone();
-                    for serv in new_servers_config.servers {
-                        if hosts[0] == serv.host {
-                            for r in serv.routes {
-                                if request.path.trim_matches('/') == r.path.trim_matches('/') {
-                                    if !r.methods.contains(&request.method) {
-                                        // println!("OK THE METHOD IS ALLOWED.......")
-                                        let err_path = serv.error_pages.get(&405);
-                                        serve_405(stream, err_path);
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    // // CHECK THE PATH METHOD
+                    // let hosts: Vec<&str> = request.host.as_ref().unwrap().split(":").collect();
+                    // let new_servers_config = config.clone();
+                    // for serv in new_servers_config.servers {
+                    //     if hosts[0] == serv.host {
+                    //         for r in serv.routes {
+                    //             if request.path.trim_matches('/') == r.path.trim_matches('/') {
+                    //                 if !r.methods.contains(&request.method) {
+                    //                     // println!("OK THE METHOD IS ALLOWED.......")
+                    //                     let err_path = serv.error_pages.get(&405);
+                    //                     serve_405(stream, err_path);
+                    //                 }
+                    //             }
+                    //         }
+                    //     }
+                    // }
                     let ip_addr = match get_ip_adress(stream) {
                         Ok(ip) => ip,
                         Err(err) => {
@@ -423,7 +445,6 @@ impl Server {
                     // file_sessions.write_all(&bytes_sessions)?;
                     // // Handle the request
 
-                    
                     // let file_path = &format!("./www/{}{}", ip_addr.replace(".", "_"), request.path);
                     // if request.path == "/" {
                     //     println!("ENTER INDEX....................");
