@@ -61,7 +61,7 @@ impl Listener {
                     epoll_ctl(epoll_fd, EPOLL_CTL_ADD, fd, &mut event);
                 }
                 clients.lock().unwrap().insert(fd, (stream, Instant::now()));
-                println!("New client connected: {}", fd);
+                // println!("New client connected: {}", fd);
                 Ok(())
             }
             Err(e) if e.kind() == io::ErrorKind::WouldBlock => {

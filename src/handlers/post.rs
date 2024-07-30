@@ -55,7 +55,7 @@ pub fn handle_post(
 
         if let Some(filename) = filename {
             let requested_file = PathBuf::from(root_directory).join(path).join(filename);
-            println!("Requested file: {}", requested_file.display());
+            // println!("Requested file: {}", requested_file.display());
 
             if let Some(parent_dir) = requested_file.parent() {
                 if !parent_dir.exists() {
@@ -136,7 +136,7 @@ pub fn handle_post(
     }
 
     let requested_file = PathBuf::from(root_directory).join(path).join(filename);
-    println!("Requested file: {}", requested_file.display());
+    // println!("Requested file: {}", requested_file.display());
 
     if let Some(parent_dir) = requested_file.parent() {
         if !parent_dir.exists() {

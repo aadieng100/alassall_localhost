@@ -14,7 +14,7 @@ pub fn handle_delete(
         root_directory,
         request.path.trim_start_matches('/')
     );
-    println!("Requested file to delete: {}", requested_file);
+    // println!("Requested file to delete: {}", requested_file);
 
     // Vérifier si le fichier existe
     if Path::new(&requested_file).exists() {

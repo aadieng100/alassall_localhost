@@ -19,11 +19,11 @@ pub struct MultipartPart {
 
 impl HttpRequest {
     pub fn parse(request: &str) -> Result<HttpRequest, &'static str> {
-        println!("Parsing request: \n{}", request);
+        // println!("Parsing request: \n{}", request);
 
         let mut lines = request.lines();
         let request_line = lines.next().ok_or("Request line missing")?;
-        println!("Request line: {}", request_line);
+        // println!("Request line: {}", request_line);
 
         let mut parts = request_line.split_whitespace();
         let method = parts.next().ok_or("Method missing")?.to_string();
@@ -49,7 +49,7 @@ impl HttpRequest {
             headers.insert(key, value);
         }
 
-        println!("Headers: {:?}", headers);
+        // println!("Headers: {:?}", headers);
 
         let is_chunked = headers
             .get("Transfer-Encoding")
@@ -67,15 +67,15 @@ impl HttpRequest {
 
         let mut multipart_data = None;
         if let Some(content_type) = headers.get("Content-Type") {
-            println!("Content-Type: {}", content_type);
+            // println!("Content-Type: {}", content_type);
             if content_type.starts_with("multipart/form-data") {
-                println!("Multipart form data detected");
-                println!("Raw multipart body:\n{}", body.as_deref().unwrap_or(""));
+                // println!("Multipart form data detected");
+                // println!("Raw multipart body:\n{}", body.as_deref().unwrap_or(""));
                 multipart_data = Some(Self::parse_multipart(
                     body.as_deref().unwrap_or(""),
                     content_type,
                 )?);
-                println!("Multipart data parsed: {:?}", multipart_data);
+                // println!("Multipart data parsed: {:?}", multipart_data);
             }
         }
         let host = headers.get("Host").cloned();
@@ -120,7 +120,7 @@ impl HttpRequest {
     }
 
     fn parse_multipart(body: &str, content_type: &str) -> Result<Vec<MultipartPart>, &'static str> {
-        println!("Parsing multipart body");
+        // println!("Parsing multipart body");
         let boundary = content_type
             .split(';')
             .find(|part| part.trim().starts_with("boundary="))
@@ -131,13 +131,13 @@ impl HttpRequest {
             .trim_matches(|c| c == '"' || c == '\'')
             .trim();
 
-        println!("Boundary: {}", boundary);
+        // println!("Boundary: {}", boundary);
 
         let parts: Vec<&str> = body.split(&format!("--{}", boundary)).collect();
         let mut multipart_data = Vec::new();
 
         for (i, part) in parts.iter().enumerate().skip(1) {
-            println!("Processing part {}", i);
+            // println!("Processing part {}", i);
             if part.trim() == "--" {
                 break;
             }
@@ -162,8 +162,8 @@ impl HttpRequest {
                 }
             }
 
-            println!("Part headers: {:?}", headers);
-            println!("Part body length: {}", body.len());
+            // println!("Part headers: {:?}", headers);
+            // println!("Part body length: {}", body.len());
 
             multipart_data.push(MultipartPart { headers, body });
         }

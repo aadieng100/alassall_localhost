@@ -214,14 +214,6 @@ pub fn list_files(
     config: ServerConfig,
     hosts: &Vec<&str>,
 ) -> io::Result<()> {
-    // let ip_addr = match get_ip_adress(stream) {
-    //     Ok(ip) => ip,
-    //     Err(err) => {
-    //         eprintln!("Erreur lors de la récupération de l'adresse : {}", err);
-    //         return Err(err);
-    //     }
-    // };
-    // let new_dir = &format!("./www/{}{}",ip_addr.replace(".", "_"),dir_path);
     let path = Path::new(dir_path);
 
     if path.exists() && path.is_dir() {

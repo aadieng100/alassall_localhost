@@ -14,7 +14,7 @@ servers:
       413: "./errors/413.html"
       500: "./errors/500.html"
     client_body_size_limit: 10485760 # 10MB
-    ext: ["html"]
+    ext: ["html", "py"]
     routes:
       - path: "/"
         methods: ["GET"]

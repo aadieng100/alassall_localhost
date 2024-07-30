@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use std::fs;
+use std::{fs, path::PathBuf};
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct ServerConfig {
@@ -43,8 +43,12 @@ pub fn load_config(filename: &str) -> Result<ServerConfig, Box<dyn std::error::E
     Ok(config)
 }
 
-pub fn valable_ext(servers: Vec<Server>, ip_addr: String, file_path: &str) -> bool {
-    let extension = file_path.split('.').last().unwrap_or("");
+pub fn valable_ext(servers: Vec<Server>, ip_addr: String, file_path: PathBuf) -> bool {
+    // let extension = file_path.split('.').last().unwrap_or("");
+    let extension = file_path
+            .extension()
+            .and_then(|ext| ext.to_str())
+            .unwrap_or("");
 
     for s in servers {
         if s.host == ip_addr && s.ext.contains(&format!("{}", extension)) {

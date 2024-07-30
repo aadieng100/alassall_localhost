@@ -3,7 +3,7 @@ extern crate libc;
 use crate::cgi::{
     execute_cgi, list_files, serve_400, serve_404, serve_405, serve_415, serve_500, serve_static,
 };
-use crate::config::ServerConfig;
+use crate::config::{valable_ext, ServerConfig};
 use crate::handlers::{handle_delete, handle_get, handle_post};
 use crate::http::{HttpRequest, HttpResponse, StatusCode};
 use crate::server::listener::Listener;
@@ -155,10 +155,10 @@ impl Server {
                     for file in default_files {
                         let default_file_path = path.join(file);
                         if !default_file_path.exists() {
-                            println!(
-                                "Création du fichier par défaut pour la route : {:?}",
-                                default_file_path
-                            );
+                            // println!(
+                            //     "Création du fichier par défaut pour la route : {:?}",
+                            //     default_file_path
+                            // );
                             fs::File::create(default_file_path)?;
                         }
                     }
@@ -172,6 +172,8 @@ impl Server {
         &self,
         stream: &mut TcpStream,
         request: &HttpRequest,
+        config: &ServerConfig,
+        ip_addr: String
     ) -> Result<(), Box<dyn Error>> {
         let host_port = request
             .headers
@@ -219,20 +221,28 @@ impl Server {
                 sessions.insert(new_session_id_str.clone(), HashMap::new());
                 session_id = new_session_id_str.clone();
             }
-    
+            
             let mut response = match request.method.as_str() {
                 "GET" => {
                     let mut file_path = PathBuf::from(root_directory);
                     file_path.push(request.path.trim_start_matches('/'));
     
                     let mut response = if file_path.is_file() {
-                        serve_static(
-                            file_path.to_str().unwrap(),
-                            stream,
-                            (*self.config_file).clone(),
-                            &vec![&server.default_server_name],
-                        );
-                        HttpResponse::new("HTTP/1.1", StatusCode::Ok, true)
+                        if valable_ext(config.servers.clone(), ip_addr, file_path.clone()){
+                            serve_static(
+                                file_path.to_str().unwrap(),
+                                stream,
+                                (*self.config_file).clone(),
+                                &vec![&server.default_server_name],
+                            );
+                            HttpResponse::new("HTTP/1.1", StatusCode::Ok, true)
+                        }else {
+                            HttpResponse::new("HTTP/1.1", StatusCode::UnsupportedMediaType, true)
+                            // Indique le code 415
+                            // serve_415(stream);
+                            // println!("Fichier non pas pris en charge par le serveur.");
+                        }
+                        
                     } else {
                         handle_get(
                             request,
@@ -287,7 +297,7 @@ impl Server {
         new_session_id:&str
     ) -> Result<(), std::io::Error> {
         if response.is_chunked {
-            println!("Sending chunked response");
+            // println!("Sending chunked response");
             self.send_chunked_response(stream, response)
         } else {
             if !new_session_id.is_empty(){
@@ -295,10 +305,10 @@ impl Server {
             }
 
             let response_str = response.to_string();
-            println!(
-                "Sending response without chunked encoding: {}",
-                response_str
-            );
+            // println!(
+            //     "Sending response without chunked encoding: {}",
+            //     response_str
+            // );
             stream.write_all(response_str.as_bytes())?;
             stream.flush()?;
             Ok(())
@@ -312,27 +322,27 @@ impl Server {
     ) -> Result<(), std::io::Error> {
         // Envoyer les en-têtes
         let headers = format!("{} {}\r\n", response.version, response.status);
-        println!("Sending headers for chunked response: {}", headers);
+        // println!("Sending headers for chunked response: {}", headers);
         stream.write_all(headers.as_bytes())?;
         for (key, value) in &response.headers {
             let header_line = format!("{}: {}\r\n", key, value);
-            println!("Sending header for chunked response: {}", header_line);
+            // println!("Sending header for chunked response: {}", header_line);
             stream.write_all(header_line.as_bytes())?;
         }
         stream.write_all(b"\r\n")?;
 
         // Envoyer le corps en chunks
         if let Some(body) = &response.body {
-            println!("Sending chunked body");
+            // println!("Sending chunked body");
             for chunk in body.as_bytes().chunks(CHUNK_SIZE) {
                 let chunk_size = format!("{:X}\r\n", chunk.len());
-                println!("Sending chunk of size: {}", chunk_size);
+                // println!("Sending chunk of size: {}", chunk_size);
                 stream.write_all(chunk_size.as_bytes())?;
                 stream.write_all(chunk)?;
                 stream.write_all(b"\r\n")?;
             }
             // Marquer la fin du contenu chunked
-            println!("Sending end of chunked response");
+            // println!("Sending end of chunked response");
             stream.write_all(b"0\r\n\r\n")?;
         }
 
@@ -346,7 +356,7 @@ impl Server {
         sessions: Arc<Mutex<HashMap<String, HashMap<String, String>>>>,
         config: &ServerConfig,
     ) -> Result<(), std::io::Error> {
-        println!("Handling client connection");
+        // println!("Handling client connection");
         let mut buffer = [0; 1024];
         match stream.read(&mut buffer) {
             Ok(0) => {
@@ -357,7 +367,7 @@ impl Server {
                 ));
             }
             Ok(size) => {
-                println!("Read {} bytes from client", size);
+                // println!("Read {} bytes from client", size);
                 let request_str = String::from_utf8_lossy(&buffer[..size]);
                 if let Ok(request) = HttpRequest::parse(&request_str) {
                     
@@ -377,7 +387,14 @@ impl Server {
                             }
                         }
                     }
-                    if let Err(e) = self.handle_request(stream, &request) {
+                    let ip_addr = match get_ip_adress(stream) {
+                        Ok(ip) => ip,
+                        Err(err) => {
+                            eprintln!("Erreur lors de la récupération de l'adresse : {}", err);
+                            return Err(err);
+                        }
+                    };
+                    if let Err(e) = self.handle_request(stream, &request, config, ip_addr) {
                         println!("Error handling request: {:?}", e);
                     }
                     // // SESSIONS
@@ -406,13 +423,7 @@ impl Server {
                     // file_sessions.write_all(&bytes_sessions)?;
                     // // Handle the request
 
-                    // let ip_addr = match get_ip_adress(stream) {
-                    //     Ok(ip) => ip,
-                    //     Err(err) => {
-                    //         eprintln!("Erreur lors de la récupération de l'adresse : {}", err);
-                    //         return Err(err);
-                    //     }
-                    // };
+                    
                     // let file_path = &format!("./www/{}{}", ip_addr.replace(".", "_"), request.path);
                     // if request.path == "/" {
                     //     println!("ENTER INDEX....................");
@@ -447,7 +458,7 @@ impl Server {
                 } else {
                     serve_400(stream, config.clone());
                 }
-                println!("Flushing and shutting down stream");
+                // println!("Flushing and shutting down stream");
                 stream.flush()?;
                 stream.shutdown(std::net::Shutdown::Both)?;
             }
