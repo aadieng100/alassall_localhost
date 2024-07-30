@@ -48,7 +48,6 @@ pub fn handle_post(
     client_body_size_limit: usize,
 ) -> HttpResponse {
     let path = request.path.trim_start_matches('/'); // Chemin de l'URL
-    // println!("HEADER: {:#?}", request.headers);
 
     if let Some(body) = &request.body {
         if request.body.as_ref().unwrap().len() > client_body_size_limit{
