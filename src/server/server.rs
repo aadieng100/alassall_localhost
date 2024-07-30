@@ -360,26 +360,26 @@ impl Server {
                 println!("Read {} bytes from client", size);
                 let request_str = String::from_utf8_lossy(&buffer[..size]);
                 if let Ok(request) = HttpRequest::parse(&request_str) {
+                    
+                    // CHECK THE PATH METHOD
+                    let hosts: Vec<&str> = request.host.as_ref().unwrap().split(":").collect();
+                    let new_servers_config = config.clone();
+                    for serv in new_servers_config.servers {
+                        if hosts[0] == serv.host {
+                            for r in serv.routes {
+                                if request.path.trim_matches('/') == r.path.trim_matches('/') {
+                                    if !r.methods.contains(&request.method) {
+                                        // println!("OK THE METHOD IS ALLOWED.......")
+                                        let err_path = serv.error_pages.get(&405);
+                                        serve_405(stream, err_path);
+                                    }
+                                }
+                            }
+                        }
+                    }
                     if let Err(e) = self.handle_request(stream, &request) {
                         println!("Error handling request: {:?}", e);
                     }
-                    // let hosts: Vec<&str> = request.host.as_ref().unwrap().split(":").collect();
-                    // // println!("REQUEST DATA... AND CONFIG: {:?}, {:?}, {:?}, {:?}", request.method, hosts[0], request.path, config);
-                    // // CHECK THE PATH METHOD
-                    // let new_servers_config = config.clone();
-                    // for serv in new_servers_config.servers {
-                    //     if hosts[0] == serv.host {
-                    //         for r in serv.routes {
-                    //             if request.path.trim_matches('/') == r.path.trim_matches('/') {
-                    //                 if !r.methods.contains(&request.method) {
-                    //                     // println!("OK THE METHOD IS ALLOWED.......")
-                    //                     let err_path = serv.error_pages.get(&405);
-                    //                     serve_405(stream, err_path);
-                    //                 }
-                    //             }
-                    //         }
-                    //     }
-                    // }
                     // // SESSIONS
                     // let cookies = parse_cookies(&request.headers);
                     // let session_id = if let Some(session_id) = cookies.get("session_id") {
