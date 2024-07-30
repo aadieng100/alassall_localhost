@@ -64,20 +64,45 @@ impl HttpRequest {
         } else {
             Some(body_str)
         };
+        println!("headers {:?}", headers);
 
+        let content_type = headers.get("content-type")
+        .or_else(|| headers.get("Content-Type"));
         let mut multipart_data = None;
-        if let Some(content_type) = headers.get("Content-Type") {
-            // println!("Content-Type: {}", content_type);
-            if content_type.starts_with("multipart/form-data") {
-                // println!("Multipart form data detected");
-                // println!("Raw multipart body:\n{}", body.as_deref().unwrap_or(""));
-                multipart_data = Some(Self::parse_multipart(
-                    body.as_deref().unwrap_or(""),
-                    content_type,
-                )?);
-                // println!("Multipart data parsed: {:?}", multipart_data);
+        println!("content_type {:?}", content_type );
+        match content_type {
+        Some(value) => {
+            if let content_type_str = value.as_str() {
+                match content_type_str {
+                    // Type multipart/form-data
+                    _ if content_type_str.starts_with("multipart/form-data") => {
+                            // println!("Content-Type: {}", content_type);
+                            if content_type_str.starts_with("multipart/form-data") {
+                                multipart_data = Some(Self::parse_multipart(
+                                    body.as_deref().unwrap_or(""),
+                                    content_type_str,
+                                )?);
+                            }else {
+                                println!("test");
+                            }
+                        
+                        // let multipart_data = parse_multipart(body_to_string(body)?, content_type_str)?;
+                    },
+                    
+                    _ => {
+                        println!("Other content type: {}", content_type_str);
+                        // Gérer d'autres types de contenu
+                    }
+                }
             }
+        },
+        None => {
+            println!("Content-Type header not found");
         }
+    }
+        
+        // let content_type = headers.
+        
         let host = headers.get("Host").cloned();
         Ok(HttpRequest {
             method,
