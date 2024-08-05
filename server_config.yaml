@@ -14,7 +14,7 @@ servers:
       413: "./errors/413.html"
       500: "./errors/500.html"
       415: "./errors/415.html"
-    client_body_size_limit: 100 # 10MB
+    client_body_size_limit: 10000000 # 10MB
     ext: ["html", "png"]
     routes:
       - path: "/"
